@@ -8,6 +8,16 @@ import { db } from './db.js';
 import { aiService } from './aiService.js';
 import { Character, Message } from './types.js';
 import { replyScheduler, calculateReplyDelay } from './replyScheduler.js';
+import {
+  hashPassword,
+  verifyPassword,
+  signToken,
+  verifyToken,
+  resolveRequestUserId,
+  getClientIp,
+  checkRateLimit,
+  checkDailyQuota
+} from './auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,6 +54,17 @@ app.use((req: Request, res: Response, next) => {
   next();
 });
 
+// Global API rate limiter (120 req/min per IP)
+app.use('/api', (req: Request, res: Response, next) => {
+  const ip = getClientIp(req);
+  const { allowed, retryAfterSec } = checkRateLimit(`global:${ip}`, 120, 60_000);
+  if (!allowed) {
+    res.setHeader('Retry-After', String(retryAfterSec));
+    return res.status(429).json({ error: 'RATE_LIMITED', message: `Too many requests. Please wait ${retryAfterSec}s.` });
+  }
+  next();
+});
+
 // --- Base API Status ---
 app.get('/api', (req: Request, res: Response) => {
   res.json({
@@ -58,10 +79,75 @@ app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// --- Settings ---
+// --- Auth ---
+app.post('/api/auth/signup', async (req: Request, res: Response) => {
+  try {
+    const { email, password, name, handle } = req.body || {};
+    if (!email || !password || String(password).length < 6) {
+      return res.status(400).json({ error: 'Valid email and password (min 6 characters) are required.' });
+    }
+    const existing = await db.getUserByEmail(String(email));
+    if (existing) {
+      return res.status(409).json({ error: 'An account with this email already exists. Please log in.' });
+    }
+    const cleanName = String(name || email.split('@')[0] || 'Member').trim();
+    const cleanHandle = String(handle || cleanName.toLowerCase().replace(/[^a-z0-9_]/g, '')).replace(/^@/, '') || 'member';
+    const user = await db.createUser({
+      email: String(email).trim().toLowerCase(),
+      name: cleanName,
+      handle: cleanHandle,
+      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
+      password_hash: hashPassword(String(password)),
+      preferences: { theme: 'dark', sound_enabled: true, proactive_enabled: true }
+    });
+    const token = signToken(user.id);
+    const { password_hash: _, ...safeUser } = user;
+    res.status(201).json({ user: safeUser, token });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/login', async (req: Request, res: Response) => {
+  try {
+    const { email, password } = req.body || {};
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required.' });
+    }
+    const user = await db.getUserByEmail(String(email));
+    if (!user || !user.password_hash || !verifyPassword(String(password), user.password_hash)) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+    const token = signToken(user.id);
+    const { password_hash: _, ...safeUser } = user;
+    res.json({ user: safeUser, token });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/auth/me', async (req: Request, res: Response) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+    const userId = verifyToken(authHeader.slice(7).trim());
+    if (!userId) return res.status(401).json({ error: 'Invalid or expired session' });
+    const user = await db.getUserById(userId);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    const { password_hash: _, ...safeUser } = user;
+    res.json({ user: safeUser });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- Settings (Per-User Isolated) ---
 app.get('/api/settings', async (req: Request, res: Response) => {
   try {
-    const settings = await db.getSettings();
+    const userId = resolveRequestUserId(req);
+    const settings = await db.getSettings(userId);
     // Mask API key for security so it is never exposed in plain text
     const maskedKey = settings.apiKey
       ? `${settings.apiKey.slice(0, 4)}••••••••${settings.apiKey.slice(-4)}`
@@ -78,8 +164,8 @@ app.get('/api/settings', async (req: Request, res: Response) => {
 
 app.post('/api/settings', async (req: Request, res: Response) => {
   try {
+    const userId = resolveRequestUserId(req);
     const { apiKey, apiProvider, model, soundEnabled, theme, proactiveMessages, realisticDelays } = req.body;
-    const current = await db.getSettings();
 
     const updates: any = {};
     if (apiKey !== undefined && !apiKey.includes('••••')) {
@@ -92,7 +178,7 @@ app.post('/api/settings', async (req: Request, res: Response) => {
     if (proactiveMessages !== undefined) updates.proactiveMessages = proactiveMessages;
     if (realisticDelays !== undefined) updates.realisticDelays = realisticDelays;
 
-    const updated = await db.updateSettings(updates);
+    const updated = await db.updateSettings(updates, userId);
     res.json({
       ...updated,
       apiKey: updated.apiKey ? `${updated.apiKey.slice(0, 4)}••••••••${updated.apiKey.slice(-4)}` : '',
@@ -105,10 +191,11 @@ app.post('/api/settings', async (req: Request, res: Response) => {
 
 app.post('/api/settings/test-key', async (req: Request, res: Response) => {
   try {
+    const userId = resolveRequestUserId(req);
     const { apiKey, apiProvider } = req.body;
     let keyToTest = apiKey;
     if (!keyToTest || keyToTest.includes('••••')) {
-      const current = await db.getSettings();
+      const current = await db.getSettings(userId);
       keyToTest = current.apiKey;
     }
     const result = await aiService.testApiKey(keyToTest, apiProvider || 'gemini');
@@ -121,7 +208,8 @@ app.post('/api/settings/test-key', async (req: Request, res: Response) => {
 // --- Characters ---
 app.get('/api/characters', async (req: Request, res: Response) => {
   try {
-    const characters = await db.getCharacters();
+    const userId = resolveRequestUserId(req);
+    const characters = await db.getCharacters(userId);
     res.json(characters);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -171,8 +259,9 @@ app.post('/api/characters', async (req: Request, res: Response) => {
 
     const cleanAvatar = String(avatar).trim() || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80';
 
+    const userId = resolveRequestUserId(req);
     const newChar = await db.createCharacter({
-      user_id: 'user-default',
+      user_id: userId,
       name: name.trim(),
       handle: computedHandle,
       has_story: true,
@@ -269,7 +358,7 @@ app.get('/api/characters/:id/messages', async (req: Request, res: Response) => {
 });
 
 // Helper to generate AI companion reply and update memories & XP
-async function generateAndSaveCompanionReply(characterId: string, mediaUrl?: string, fallbackCharacter?: any, fallbackHistory?: any[]) {
+async function generateAndSaveCompanionReply(characterId: string, mediaUrl?: string, fallbackCharacter?: any, fallbackHistory?: any[], userId?: string) {
   let character = await db.getCharacterById(characterId);
   if (!character && fallbackCharacter) {
     character = await db.upsertCharacter(fallbackCharacter);
@@ -279,7 +368,7 @@ async function generateAndSaveCompanionReply(characterId: string, mediaUrl?: str
   const [memories, dbHistory, settings] = await Promise.all([
     db.getMemories(characterId),
     db.getMessages(characterId),
-    db.getSettings()
+    db.getSettings(userId || character.user_id)
   ]);
 
   const history = dbHistory.length > 0 ? dbHistory : (Array.isArray(fallbackHistory) ? fallbackHistory : []);
@@ -334,6 +423,18 @@ async function generateAndSaveCompanionReply(characterId: string, mediaUrl?: str
 
 app.post('/api/characters/:id/messages', async (req: Request, res: Response) => {
   try {
+    const userId = resolveRequestUserId(req);
+    const ip = getClientIp(req);
+
+    // Per-user/IP AI message rate limit: 25 messages / minute
+    const msgLimit = checkRateLimit(`msg:${userId}:${ip}`, 25, 60_000);
+    if (!msgLimit.allowed) {
+      return res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: `Slow down a little! Please wait ${msgLimit.retryAfterSec}s before sending another message.`
+      });
+    }
+
     const characterId = req.params.id as string;
     const { message, media_url, media_type, clientHour, forceInstant, character: bodyCharacter, history: bodyHistory } = req.body;
 
@@ -343,16 +444,28 @@ app.post('/api/characters/:id/messages', async (req: Request, res: Response) => 
 
     let character = await db.getCharacterById(characterId);
     if (!character && bodyCharacter) {
-      character = await db.upsertCharacter({ ...bodyCharacter, id: characterId });
+      character = await db.upsertCharacter({ ...bodyCharacter, id: characterId, user_id: userId });
     }
     if (!character) {
       return res.status(404).json({ error: 'Character not found' });
     }
 
+    const settings = await db.getSettings(userId);
+    // Daily quota guard when using the shared server Gemini key (100 msgs/day per user/IP)
+    if (!settings.apiKey || settings.apiKey === process.env.GEMINI_API_KEY) {
+      const quota = checkDailyQuota(`daily:${userId}:${ip}`, 100);
+      if (!quota.allowed) {
+        return res.status(429).json({
+          error: 'DAILY_QUOTA_EXCEEDED',
+          message: 'Daily free message limit reached (100/day). Add your own Gemini API key in Settings for unlimited chats!'
+        });
+      }
+    }
+
     // 1. Record user message immediately (delivered status)
     const userMsg = await db.addMessage({
       character_id: characterId,
-      user_id: 'user-default',
+      user_id: userId,
       sender: 'user',
       message: message || (media_type === 'image' ? '📷 [Photo]' : '🎵 [Voice Note]'),
       media_url,
@@ -360,15 +473,13 @@ app.post('/api/characters/:id/messages', async (req: Request, res: Response) => 
       status: 'delivered'
     });
 
-    const settings = await db.getSettings();
-
     const isServerless = Boolean(process.env.VERCEL);
     const useRealisticDelays = settings.realisticDelays !== false && !forceInstant;
 
     if (!useRealisticDelays) {
       // Immediate reply generation (Instant Reply mode)
       try {
-        const replyResult = await generateAndSaveCompanionReply(characterId, media_url, character, bodyHistory);
+        const replyResult = await generateAndSaveCompanionReply(characterId, media_url, character, bodyHistory, userId);
         await db.updateMessageStatus(userMsg.id, 'read');
         return res.json({
           userMessage: userMsg,
@@ -400,7 +511,7 @@ app.post('/api/characters/:id/messages', async (req: Request, res: Response) => 
     if (isServerless) {
       // On Vercel serverless, return the generated reply along with realistic delay timings so the client handles the countdown reliably
       try {
-        const replyResult = await generateAndSaveCompanionReply(characterId, media_url, character, bodyHistory);
+        const replyResult = await generateAndSaveCompanionReply(characterId, media_url, character, bodyHistory, userId);
         const wordCount = (replyResult.aiMessage?.message || '').trim().split(/\s+/).filter(Boolean).length;
         const { delayMs, seenTypingSeconds, bucket, isNight } = calculateReplyDelay({
           clientHour: typeof clientHour === 'number' ? clientHour : undefined,
@@ -647,18 +758,19 @@ app.delete('/api/characters/:id/memories/:memoryId', async (req: Request, res: R
 // --- Proactive Message Trigger ---
 app.post('/api/characters/:id/proactive', async (req: Request, res: Response) => {
   try {
+    const userId = resolveRequestUserId(req);
     const characterId = req.params.id as string;
     const { character: bodyCharacter } = req.body || {};
     let character = await db.getCharacterById(characterId);
     if (!character && bodyCharacter) {
-      character = await db.upsertCharacter({ ...bodyCharacter, id: characterId });
+      character = await db.upsertCharacter({ ...bodyCharacter, id: characterId, user_id: userId });
     }
     if (!character) {
       return res.status(404).json({ error: 'Character not found' });
     }
     const [memories, settings] = await Promise.all([
       db.getMemories(characterId),
-      db.getSettings()
+      db.getSettings(userId)
     ]);
 
     const text = await aiService.generateProactiveMessage(character, memories, settings);

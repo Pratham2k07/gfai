@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Character, AppSettings, User } from './types';
-import { fetchCharacters, fetchSettings } from './services/api';
+import { fetchCharacters, fetchSettings, logoutAccount } from './services/api';
 import { LandingPage } from './components/LandingPage';
 import { ChatInterface } from './components/ChatInterface';
 import { CharacterCreator } from './components/CharacterCreator';
 import { SettingsModal } from './components/SettingsModal';
 import { AccountModal } from './components/AccountModal';
+import { AgeGateModal } from './components/LegalModals';
 import { soundFX } from './utils/audio';
 
 export const App: React.FC = () => {
@@ -35,6 +36,13 @@ export const App: React.FC = () => {
   });
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
+  const [ageVerified, setAgeVerified] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('onlyher_age_verified') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   // Sync theme with document class
   useEffect(() => {
@@ -96,6 +104,7 @@ export const App: React.FC = () => {
   };
 
   const handleLogout = () => {
+    logoutAccount();
     setCurrentUser(null);
     try {
       localStorage.removeItem('velora_current_user');
@@ -232,6 +241,17 @@ export const App: React.FC = () => {
         onSettingsUpdated={(updated) => setSettings(updated)}
         theme={theme}
         onToggleTheme={handleToggleTheme}
+      />
+
+      {/* 18+ Age Verification Gate */}
+      <AgeGateModal
+        isOpen={!ageVerified}
+        onConfirm={() => {
+          setAgeVerified(true);
+          try {
+            localStorage.setItem('onlyher_age_verified', 'true');
+          } catch {}
+        }}
       />
     </div>
   );

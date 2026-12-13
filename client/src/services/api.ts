@@ -1,6 +1,72 @@
-import { Character, Message, Memory, AppSettings, PendingReplyInfo } from '../types';
+import { Character, Message, Memory, AppSettings, PendingReplyInfo, User } from '../types';
 
 const API_BASE = (import.meta.env.VITE_API_URL ? String(import.meta.env.VITE_API_URL).replace(/\/$/, '') : '') + '/api';
+
+export function getClientId(): string {
+  try {
+    let cid = localStorage.getItem('onlyher_client_id');
+    if (!cid) {
+      cid = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem('onlyher_client_id', cid);
+    }
+    return cid;
+  } catch {
+    return 'anonymous';
+  }
+}
+
+export function getAuthToken(): string | null {
+  try {
+    return localStorage.getItem('onlyher_auth_token');
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem('onlyher_auth_token', token);
+    else localStorage.removeItem('onlyher_auth_token');
+  } catch {}
+}
+
+function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(options.headers || {});
+  headers.set('x-client-id', getClientId());
+  const token = getAuthToken();
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  return fetch(url, { ...options, headers });
+}
+
+export async function signupAccount(payload: { email: string; password: string; name?: string; handle?: string }): Promise<{ user: User; token: string }> {
+  const res = await apiFetch(`${API_BASE}/auth/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Sign up failed');
+  if (data.token) setAuthToken(data.token);
+  return data;
+}
+
+export async function loginAccount(payload: { email: string; password: string }): Promise<{ user: User; token: string }> {
+  const res = await apiFetch(`${API_BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Login failed');
+  if (data.token) setAuthToken(data.token);
+  return data;
+}
+
+export function logoutAccount() {
+  setAuthToken(null);
+}
 
 export const DEFAULT_SEED_CHARACTERS: Character[] = [
   {
@@ -131,7 +197,7 @@ export function saveSingleCharacterLocally(char: Character) {
 
 export async function fetchCharacters(): Promise<Character[]> {
   try {
-    const res = await fetch(`${API_BASE}/characters`);
+    const res = await apiFetch(`${API_BASE}/characters`);
     if (res.ok) {
       const serverChars: Character[] = await res.json();
       if (Array.isArray(serverChars) && serverChars.length > 0) {
@@ -219,7 +285,7 @@ export async function createCharacter(character: Partial<Character>): Promise<Ch
   };
 
   try {
-    const res = await fetch(`${API_BASE}/characters`, {
+    const res = await apiFetch(`${API_BASE}/characters`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -327,7 +393,7 @@ export async function fetchMessages(characterId: string): Promise<Message[]> {
   } catch {}
 
   try {
-    const res = await fetch(`${API_BASE}/characters/${characterId}/messages`);
+    const res = await apiFetch(`${API_BASE}/characters/${characterId}/messages`);
     if (res.ok) {
       const serverMsgs = await res.json();
       if (Array.isArray(serverMsgs)) {
@@ -381,7 +447,7 @@ export async function sendMessage(
   relationshipUpdate?: { level: number; title: string; xp: number; leveledUp: boolean };
 }> {
   const ctx = getCharacterContextPayload(characterId);
-  const res = await fetch(`${API_BASE}/characters/${characterId}/messages`, {
+  const res = await apiFetch(`${API_BASE}/characters/${characterId}/messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -509,13 +575,13 @@ export async function deleteMemory(characterId: string, memoryId: string): Promi
 }
 
 export async function fetchSettings(): Promise<AppSettings> {
-  const res = await fetch(`${API_BASE}/settings`);
+  const res = await apiFetch(`${API_BASE}/settings`);
   if (!res.ok) throw new Error('Failed to load settings');
   return res.json();
 }
 
 export async function updateSettings(settings: Partial<AppSettings>): Promise<AppSettings> {
-  const res = await fetch(`${API_BASE}/settings`, {
+  const res = await apiFetch(`${API_BASE}/settings`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(settings),
@@ -525,7 +591,7 @@ export async function updateSettings(settings: Partial<AppSettings>): Promise<Ap
 }
 
 export async function testApiKey(apiKey: string, apiProvider: string): Promise<{ success: boolean; message: string }> {
-  const res = await fetch(`${API_BASE}/settings/test-key`, {
+  const res = await apiFetch(`${API_BASE}/settings/test-key`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ apiKey, apiProvider }),
@@ -535,7 +601,7 @@ export async function testApiKey(apiKey: string, apiProvider: string): Promise<{
 
 export async function triggerProactiveMessage(characterId: string): Promise<Message> {
   const ctx = getCharacterContextPayload(characterId);
-  const res = await fetch(`${API_BASE}/characters/${characterId}/proactive`, {
+  const res = await apiFetch(`${API_BASE}/characters/${characterId}/proactive`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ character: ctx.character })

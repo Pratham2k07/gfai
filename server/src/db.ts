@@ -16,6 +16,7 @@ interface DatabaseSchema {
   messages: Message[];
   memories: Memory[];
   settings: AppSettings;
+  userSettings?: Record<string, AppSettings>;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -496,17 +497,53 @@ class Database {
     return db.memories.length < prevLen;
   }
 
-  // --- Settings ---
-  async getSettings(): Promise<AppSettings> {
+  // --- Users & Auth ---
+  async getUserByEmail(email: string): Promise<User | undefined> {
     const db = await this.ensureInitialized();
+    const normalized = email.trim().toLowerCase();
+    return db.users.find(u => u.email.toLowerCase() === normalized);
+  }
+
+  async getUserById(id: string): Promise<User | undefined> {
+    const db = await this.ensureInitialized();
+    return db.users.find(u => u.id === id);
+  }
+
+  async createUser(user: Omit<User, 'id' | 'created_at'>): Promise<User> {
+    const db = await this.ensureInitialized();
+    const newUser: User = {
+      ...user,
+      id: `user-${uuidv4()}`,
+      created_at: new Date().toISOString()
+    };
+    db.users.push(newUser);
+    await this.save();
+    return newUser;
+  }
+
+  // --- Settings (Per-User Isolated) ---
+  async getSettings(userId?: string): Promise<AppSettings> {
+    const db = await this.ensureInitialized();
+    const userScoped = userId && db.userSettings?.[userId] ? db.userSettings[userId] : db.settings;
     return {
-      ...db.settings,
-      apiKey: db.settings.apiKey || process.env.GEMINI_API_KEY || ''
+      ...DEFAULT_SETTINGS,
+      ...userScoped,
+      apiKey: userScoped.apiKey || process.env.GEMINI_API_KEY || ''
     };
   }
 
-  async updateSettings(settings: Partial<AppSettings>): Promise<AppSettings> {
+  async updateSettings(settings: Partial<AppSettings>, userId?: string): Promise<AppSettings> {
     const db = await this.ensureInitialized();
+    if (userId && userId !== 'user-default') {
+      if (!db.userSettings) db.userSettings = {};
+      const current = db.userSettings[userId] || { ...DEFAULT_SETTINGS, ...db.settings, apiKey: '' };
+      db.userSettings[userId] = { ...current, ...settings };
+      await this.save();
+      return {
+        ...db.userSettings[userId],
+        apiKey: db.userSettings[userId].apiKey || process.env.GEMINI_API_KEY || ''
+      };
+    }
     db.settings = { ...db.settings, ...settings };
     await this.save();
     return {

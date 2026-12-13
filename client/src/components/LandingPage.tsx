@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LegalDocModal } from './LegalModals';
 // @ts-ignore
 import LiquidEther from './LiquidEther';
 import { 
@@ -217,6 +218,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [activePresetIndex, setActivePresetIndex] = useState(0);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<'terms' | 'privacy' | null>(null);
 
   const activePreset = CUSTOMIZER_PRESETS[activePresetIndex];
 
@@ -1349,9 +1351,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             >
               Customizer
             </button>
+            <button
+              onClick={() => setLegalDoc('terms')}
+              className="hover:text-white transition-colors"
+            >
+              Terms
+            </button>
+            <button
+              onClick={() => setLegalDoc('privacy')}
+              className="hover:text-white transition-colors"
+            >
+              Privacy
+            </button>
           </div>
         </div>
       </footer>
+
+      <LegalDocModal doc={legalDoc} onClose={() => setLegalDoc(null)} />
     </div>
   );
 };

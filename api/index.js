@@ -470,16 +470,49 @@ var Database = class {
     await this.save();
     return db2.memories.length < prevLen;
   }
-  // --- Settings ---
-  async getSettings() {
+  // --- Users & Auth ---
+  async getUserByEmail(email) {
     const db2 = await this.ensureInitialized();
+    const normalized = email.trim().toLowerCase();
+    return db2.users.find((u) => u.email.toLowerCase() === normalized);
+  }
+  async getUserById(id) {
+    const db2 = await this.ensureInitialized();
+    return db2.users.find((u) => u.id === id);
+  }
+  async createUser(user) {
+    const db2 = await this.ensureInitialized();
+    const newUser = {
+      ...user,
+      id: `user-${uuidv4()}`,
+      created_at: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    db2.users.push(newUser);
+    await this.save();
+    return newUser;
+  }
+  // --- Settings (Per-User Isolated) ---
+  async getSettings(userId) {
+    const db2 = await this.ensureInitialized();
+    const userScoped = userId && db2.userSettings?.[userId] ? db2.userSettings[userId] : db2.settings;
     return {
-      ...db2.settings,
-      apiKey: db2.settings.apiKey || process.env.GEMINI_API_KEY || ""
+      ...DEFAULT_SETTINGS,
+      ...userScoped,
+      apiKey: userScoped.apiKey || process.env.GEMINI_API_KEY || ""
     };
   }
-  async updateSettings(settings) {
+  async updateSettings(settings, userId) {
     const db2 = await this.ensureInitialized();
+    if (userId && userId !== "user-default") {
+      if (!db2.userSettings) db2.userSettings = {};
+      const current = db2.userSettings[userId] || { ...DEFAULT_SETTINGS, ...db2.settings, apiKey: "" };
+      db2.userSettings[userId] = { ...current, ...settings };
+      await this.save();
+      return {
+        ...db2.userSettings[userId],
+        apiKey: db2.userSettings[userId].apiKey || process.env.GEMINI_API_KEY || ""
+      };
+    }
     db2.settings = { ...db2.settings, ...settings };
     await this.save();
     return {
@@ -708,7 +741,17 @@ var AIService = class {
     }
     const userParts = [{ text: incomingMessage }];
     if (imageUrl) {
-      userParts.push({ text: `[Sent an image]: ${imageUrl}` });
+      const dataUrlMatch = imageUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (dataUrlMatch) {
+        userParts.push({
+          inlineData: {
+            mimeType: dataUrlMatch[1],
+            data: dataUrlMatch[2]
+          }
+        });
+      } else {
+        userParts.push({ text: `[Sent an image]: ${imageUrl}` });
+      }
     }
     contents.push({
       role: "user",
@@ -1105,6 +1148,92 @@ var ReplyScheduler = class {
 };
 var replyScheduler = new ReplyScheduler();
 
+// server/src/auth.ts
+import crypto from "crypto";
+var AUTH_SECRET = process.env.AUTH_SECRET || process.env.GEMINI_API_KEY || "onlyher-local-dev-secret-change-in-prod";
+var TOKEN_TTL_MS = 1e3 * 60 * 60 * 24 * 30;
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+function verifyPassword(password, storedHash) {
+  const [salt, key] = (storedHash || "").split(":");
+  if (!salt || !key) return false;
+  const derived = crypto.scryptSync(password, salt, 64);
+  const keyBuf = Buffer.from(key, "hex");
+  if (derived.length !== keyBuf.length) return false;
+  return crypto.timingSafeEqual(derived, keyBuf);
+}
+function signToken(userId) {
+  const payload = Buffer.from(JSON.stringify({ sub: userId, exp: Date.now() + TOKEN_TTL_MS })).toString("base64url");
+  const sig = crypto.createHmac("sha256", AUTH_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+function verifyToken(token) {
+  try {
+    const [payload, sig] = token.split(".");
+    if (!payload || !sig) return null;
+    const expected = crypto.createHmac("sha256", AUTH_SECRET).update(payload).digest("base64url");
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expected);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+    const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (!decoded.sub || decoded.exp && Date.now() > decoded.exp) return null;
+    return String(decoded.sub);
+  } catch {
+    return null;
+  }
+}
+function resolveRequestUserId(req) {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const token = authHeader.slice(7).trim();
+    const userId = verifyToken(token);
+    if (userId) return userId;
+  }
+  const clientId = req.headers["x-client-id"];
+  if (typeof clientId === "string" && clientId.trim().length > 4 && clientId.trim().length < 80) {
+    return `guest-${clientId.trim().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  }
+  return "user-default";
+}
+function getClientIp(req) {
+  const forwarded = req.headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.length > 0) {
+    return forwarded.split(",")[0].trim();
+  }
+  return req.ip || req.socket?.remoteAddress || "unknown";
+}
+var rateBuckets = /* @__PURE__ */ new Map();
+var dailyQuotaMap = /* @__PURE__ */ new Map();
+function checkRateLimit(key, maxRequests, windowMs) {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const timestamps = (rateBuckets.get(key) || []).filter((t) => t > cutoff);
+  if (timestamps.length >= maxRequests) {
+    const oldest = timestamps[0] || now;
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1e3));
+    return { allowed: false, retryAfterSec };
+  }
+  timestamps.push(now);
+  rateBuckets.set(key, timestamps);
+  return { allowed: true, retryAfterSec: 0 };
+}
+function checkDailyQuota(key, maxPerDay) {
+  const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const current = dailyQuotaMap.get(key);
+  if (!current || current.day !== today) {
+    dailyQuotaMap.set(key, { day: today, count: 1 });
+    return { allowed: true, remaining: maxPerDay - 1 };
+  }
+  if (current.count >= maxPerDay) {
+    return { allowed: false, remaining: 0 };
+  }
+  current.count += 1;
+  return { allowed: true, remaining: maxPerDay - current.count };
+}
+
 // server/src/index.ts
 var __filename2 = fileURLToPath2(import.meta.url);
 var __dirname2 = path2.dirname(__filename2);
@@ -1130,6 +1259,15 @@ app.use((req, res, next) => {
   }
   next();
 });
+app.use("/api", (req, res, next) => {
+  const ip = getClientIp(req);
+  const { allowed, retryAfterSec } = checkRateLimit(`global:${ip}`, 120, 6e4);
+  if (!allowed) {
+    res.setHeader("Retry-After", String(retryAfterSec));
+    return res.status(429).json({ error: "RATE_LIMITED", message: `Too many requests. Please wait ${retryAfterSec}s.` });
+  }
+  next();
+});
 app.get("/api", (req, res) => {
   res.json({
     status: "ok",
@@ -1140,9 +1278,70 @@ app.get("/api", (req, res) => {
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", timestamp: (/* @__PURE__ */ new Date()).toISOString() });
 });
+app.post("/api/auth/signup", async (req, res) => {
+  try {
+    const { email, password, name, handle } = req.body || {};
+    if (!email || !password || String(password).length < 6) {
+      return res.status(400).json({ error: "Valid email and password (min 6 characters) are required." });
+    }
+    const existing = await db.getUserByEmail(String(email));
+    if (existing) {
+      return res.status(409).json({ error: "An account with this email already exists. Please log in." });
+    }
+    const cleanName = String(name || email.split("@")[0] || "Member").trim();
+    const cleanHandle = String(handle || cleanName.toLowerCase().replace(/[^a-z0-9_]/g, "")).replace(/^@/, "") || "member";
+    const user = await db.createUser({
+      email: String(email).trim().toLowerCase(),
+      name: cleanName,
+      handle: cleanHandle,
+      avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80",
+      password_hash: hashPassword(String(password)),
+      preferences: { theme: "dark", sound_enabled: true, proactive_enabled: true }
+    });
+    const token = signToken(user.id);
+    const { password_hash: _, ...safeUser } = user;
+    res.status(201).json({ user: safeUser, token });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const { email, password } = req.body || {};
+    if (!email || !password) {
+      return res.status(400).json({ error: "Email and password are required." });
+    }
+    const user = await db.getUserByEmail(String(email));
+    if (!user || !user.password_hash || !verifyPassword(String(password), user.password_hash)) {
+      return res.status(401).json({ error: "Invalid email or password." });
+    }
+    const token = signToken(user.id);
+    const { password_hash: _, ...safeUser } = user;
+    res.json({ user: safeUser, token });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+app.get("/api/auth/me", async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith("Bearer ")) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    const userId = verifyToken(authHeader.slice(7).trim());
+    if (!userId) return res.status(401).json({ error: "Invalid or expired session" });
+    const user = await db.getUserById(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+    const { password_hash: _, ...safeUser } = user;
+    res.json({ user: safeUser });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 app.get("/api/settings", async (req, res) => {
   try {
-    const settings = await db.getSettings();
+    const userId = resolveRequestUserId(req);
+    const settings = await db.getSettings(userId);
     const maskedKey = settings.apiKey ? `${settings.apiKey.slice(0, 4)}\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022${settings.apiKey.slice(-4)}` : "";
     res.json({
       ...settings,
@@ -1155,8 +1354,8 @@ app.get("/api/settings", async (req, res) => {
 });
 app.post("/api/settings", async (req, res) => {
   try {
+    const userId = resolveRequestUserId(req);
     const { apiKey, apiProvider, model, soundEnabled, theme, proactiveMessages, realisticDelays } = req.body;
-    const current = await db.getSettings();
     const updates = {};
     if (apiKey !== void 0 && !apiKey.includes("\u2022\u2022\u2022\u2022")) {
       updates.apiKey = apiKey.trim();
@@ -1167,7 +1366,7 @@ app.post("/api/settings", async (req, res) => {
     if (theme !== void 0) updates.theme = theme;
     if (proactiveMessages !== void 0) updates.proactiveMessages = proactiveMessages;
     if (realisticDelays !== void 0) updates.realisticDelays = realisticDelays;
-    const updated = await db.updateSettings(updates);
+    const updated = await db.updateSettings(updates, userId);
     res.json({
       ...updated,
       apiKey: updated.apiKey ? `${updated.apiKey.slice(0, 4)}\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022${updated.apiKey.slice(-4)}` : "",
@@ -1179,10 +1378,11 @@ app.post("/api/settings", async (req, res) => {
 });
 app.post("/api/settings/test-key", async (req, res) => {
   try {
+    const userId = resolveRequestUserId(req);
     const { apiKey, apiProvider } = req.body;
     let keyToTest = apiKey;
     if (!keyToTest || keyToTest.includes("\u2022\u2022\u2022\u2022")) {
-      const current = await db.getSettings();
+      const current = await db.getSettings(userId);
       keyToTest = current.apiKey;
     }
     const result = await aiService.testApiKey(keyToTest, apiProvider || "gemini");
@@ -1193,7 +1393,8 @@ app.post("/api/settings/test-key", async (req, res) => {
 });
 app.get("/api/characters", async (req, res) => {
   try {
-    const characters = await db.getCharacters();
+    const userId = resolveRequestUserId(req);
+    const characters = await db.getCharacters(userId);
     res.json(characters);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1234,8 +1435,9 @@ app.post("/api/characters", async (req, res) => {
     }
     const computedHandle = handle ? String(handle).replace(/^@/, "").trim() : name.trim().toLowerCase().replace(/[^a-z0-9]/g, "_") || "companion";
     const cleanAvatar = String(avatar).trim() || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80";
+    const userId = resolveRequestUserId(req);
     const newChar = await db.createCharacter({
-      user_id: "user-default",
+      user_id: userId,
       name: name.trim(),
       handle: computedHandle,
       has_story: true,
@@ -1323,7 +1525,7 @@ app.get("/api/characters/:id/messages", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-async function generateAndSaveCompanionReply(characterId, mediaUrl, fallbackCharacter, fallbackHistory) {
+async function generateAndSaveCompanionReply(characterId, mediaUrl, fallbackCharacter, fallbackHistory, userId) {
   let character = await db.getCharacterById(characterId);
   if (!character && fallbackCharacter) {
     character = await db.upsertCharacter(fallbackCharacter);
@@ -1332,7 +1534,7 @@ async function generateAndSaveCompanionReply(characterId, mediaUrl, fallbackChar
   const [memories, dbHistory, settings] = await Promise.all([
     db.getMemories(characterId),
     db.getMessages(characterId),
-    db.getSettings()
+    db.getSettings(userId || character.user_id)
   ]);
   const history = dbHistory.length > 0 ? dbHistory : Array.isArray(fallbackHistory) ? fallbackHistory : [];
   const lastMsg = history[history.length - 1];
@@ -1377,6 +1579,15 @@ async function generateAndSaveCompanionReply(characterId, mediaUrl, fallbackChar
 }
 app.post("/api/characters/:id/messages", async (req, res) => {
   try {
+    const userId = resolveRequestUserId(req);
+    const ip = getClientIp(req);
+    const msgLimit = checkRateLimit(`msg:${userId}:${ip}`, 25, 6e4);
+    if (!msgLimit.allowed) {
+      return res.status(429).json({
+        error: "RATE_LIMITED",
+        message: `Slow down a little! Please wait ${msgLimit.retryAfterSec}s before sending another message.`
+      });
+    }
     const characterId = req.params.id;
     const { message, media_url, media_type, clientHour, forceInstant, character: bodyCharacter, history: bodyHistory } = req.body;
     if (!message && !media_url) {
@@ -1384,26 +1595,35 @@ app.post("/api/characters/:id/messages", async (req, res) => {
     }
     let character = await db.getCharacterById(characterId);
     if (!character && bodyCharacter) {
-      character = await db.upsertCharacter({ ...bodyCharacter, id: characterId });
+      character = await db.upsertCharacter({ ...bodyCharacter, id: characterId, user_id: userId });
     }
     if (!character) {
       return res.status(404).json({ error: "Character not found" });
     }
+    const settings = await db.getSettings(userId);
+    if (!settings.apiKey || settings.apiKey === process.env.GEMINI_API_KEY) {
+      const quota = checkDailyQuota(`daily:${userId}:${ip}`, 100);
+      if (!quota.allowed) {
+        return res.status(429).json({
+          error: "DAILY_QUOTA_EXCEEDED",
+          message: "Daily free message limit reached (100/day). Add your own Gemini API key in Settings for unlimited chats!"
+        });
+      }
+    }
     const userMsg = await db.addMessage({
       character_id: characterId,
-      user_id: "user-default",
+      user_id: userId,
       sender: "user",
       message: message || (media_type === "image" ? "\u{1F4F7} [Photo]" : "\u{1F3B5} [Voice Note]"),
       media_url,
       media_type,
       status: "delivered"
     });
-    const settings = await db.getSettings();
     const isServerless = Boolean(process.env.VERCEL);
     const useRealisticDelays = settings.realisticDelays !== false && !forceInstant;
     if (!useRealisticDelays) {
       try {
-        const replyResult = await generateAndSaveCompanionReply(characterId, media_url, character, bodyHistory);
+        const replyResult = await generateAndSaveCompanionReply(characterId, media_url, character, bodyHistory, userId);
         await db.updateMessageStatus(userMsg.id, "read");
         return res.json({
           userMessage: userMsg,
@@ -1433,7 +1653,7 @@ app.post("/api/characters/:id/messages", async (req, res) => {
     }
     if (isServerless) {
       try {
-        const replyResult = await generateAndSaveCompanionReply(characterId, media_url, character, bodyHistory);
+        const replyResult = await generateAndSaveCompanionReply(characterId, media_url, character, bodyHistory, userId);
         const wordCount2 = (replyResult.aiMessage?.message || "").trim().split(/\s+/).filter(Boolean).length;
         const { delayMs: delayMs2, seenTypingSeconds: seenTypingSeconds2, bucket: bucket2, isNight: isNight2 } = calculateReplyDelay({
           clientHour: typeof clientHour === "number" ? clientHour : void 0,
@@ -1646,18 +1866,19 @@ app.delete("/api/characters/:id/memories/:memoryId", async (req, res) => {
 });
 app.post("/api/characters/:id/proactive", async (req, res) => {
   try {
+    const userId = resolveRequestUserId(req);
     const characterId = req.params.id;
     const { character: bodyCharacter } = req.body || {};
     let character = await db.getCharacterById(characterId);
     if (!character && bodyCharacter) {
-      character = await db.upsertCharacter({ ...bodyCharacter, id: characterId });
+      character = await db.upsertCharacter({ ...bodyCharacter, id: characterId, user_id: userId });
     }
     if (!character) {
       return res.status(404).json({ error: "Character not found" });
     }
     const [memories, settings] = await Promise.all([
       db.getMemories(characterId),
-      db.getSettings()
+      db.getSettings(userId)
     ]);
     const text = await aiService.generateProactiveMessage(character, memories, settings);
     const girlfriendMsg = await db.addMessage({

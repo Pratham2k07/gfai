@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { User, Character } from '../types';
 import { soundFX } from '../utils/audio';
+import { signupAccount, loginAccount } from '../services/api';
 
 interface AccountModalProps {
   isOpen: boolean;
@@ -36,29 +37,6 @@ interface AccountModalProps {
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
 }
-
-// Preset Demo Users
-export const DEMO_RETURNING_USER: User = {
-  id: 'user-alex',
-  name: 'Alex Rivera',
-  handle: 'alex',
-  email: 'alex@onlyher.direct',
-  avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-  created_at: new Date(Date.now() - 86400000 * 30).toISOString(),
-  isNewUser: false,
-  bio: 'Coffee addict & UI engineer. Passionate about AI & candid chats ✨'
-};
-
-export const DEMO_NEW_USER: User = {
-  id: 'user-new',
-  name: 'Taylor Swiftly',
-  handle: 'taylor_new',
-  email: 'taylor@onlyher.direct',
-  avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
-  created_at: new Date().toISOString(),
-  isNewUser: true,
-  bio: 'Just joined OnlyHer! Ready to create my first companion.'
-};
 
 export const AccountModal: React.FC<AccountModalProps> = ({
   isOpen,
@@ -78,6 +56,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [handleInput, setHandleInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
@@ -90,47 +70,35 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     if (next) soundFX.playReceived();
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (authMode === 'signup') {
-      const newUser: User = {
-        id: `user-${Date.now().toString(36)}`,
-        name: nameInput.trim() || 'New Member',
-        handle: handleInput.trim().replace(/^@/, '') || `user_${Math.floor(Math.random() * 8999 + 1000)}`,
-        email: emailInput.trim() || 'user@onlyher.direct',
-        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-        created_at: new Date().toISOString(),
-        isNewUser: true
-      };
-      soundFX.playSent();
-      setIsSwitching(false);
-      onLogin(newUser, true);
-    } else {
-      const returningUser: User = {
-        id: `user-${Date.now().toString(36)}`,
-        name: nameInput.trim() || (emailInput.includes('@') ? emailInput.split('@')[0] : 'Member'),
-        handle: handleInput.trim().replace(/^@/, '') || (emailInput ? emailInput.split('@')[0] : 'member'),
-        email: emailInput.trim() || 'member@onlyher.direct',
-        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-        created_at: new Date(Date.now() - 86400000 * 14).toISOString(),
-        isNewUser: false
-      };
-      soundFX.playReceived();
-      setIsSwitching(false);
-      onLogin(returningUser, false);
+    setAuthError(null);
+    setAuthLoading(true);
+    try {
+      if (authMode === 'signup') {
+        const res = await signupAccount({
+          email: emailInput.trim(),
+          password: passwordInput,
+          name: nameInput.trim(),
+          handle: handleInput.trim()
+        });
+        soundFX.playSent();
+        setIsSwitching(false);
+        onLogin({ ...res.user, isNewUser: true }, true);
+      } else {
+        const res = await loginAccount({
+          email: emailInput.trim(),
+          password: passwordInput
+        });
+        soundFX.playReceived();
+        setIsSwitching(false);
+        onLogin({ ...res.user, isNewUser: false }, false);
+      }
+    } catch (err: any) {
+      setAuthError(err.message || 'Authentication failed. Please check your credentials.');
+    } finally {
+      setAuthLoading(false);
     }
-  };
-
-  const handleQuickLoginReturning = () => {
-    soundFX.playSent();
-    setIsSwitching(false);
-    onLogin(DEMO_RETURNING_USER, false);
-  };
-
-  const handleQuickLoginNew = () => {
-    soundFX.playSent();
-    setIsSwitching(false);
-    onLogin(DEMO_NEW_USER, true);
   };
 
   const showAuthView = !currentUser || isSwitching;
@@ -194,64 +162,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </p>
               </div>
 
-              {/* One-Click Quick Login Cards (Recommended for Instant Flow) */}
-              <div className="space-y-2.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block px-1">
-                  ⚡ 1-Click Instant Sign-In
-                </span>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {/* Returning User Option */}
-                  <button
-                    type="button"
-                    onClick={handleQuickLoginReturning}
-                    className="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] hover:border-[#D62976]/50 text-left transition-all group flex flex-col justify-between"
-                  >
-                    <div className="flex items-center gap-2 mb-2">
-                      <img 
-                        src={DEMO_RETURNING_USER.avatar} 
-                        alt="Alex" 
-                        className="w-7 h-7 rounded-full object-cover border border-white/20" 
-                      />
-                      <div>
-                        <p className="text-xs font-bold text-white leading-none">Alex Rivera</p>
-                        <p className="text-[10px] text-zinc-400 font-mono mt-0.5">@alex</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] text-emerald-400 font-medium">
-                      <span>• Old User (Goes to Chat)</span>
-                      <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
-                    </div>
-                  </button>
-
-                  {/* New User Option */}
-                  <button
-                    type="button"
-                    onClick={handleQuickLoginNew}
-                    className="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] hover:border-[#962FBF]/50 text-left transition-all group flex flex-col justify-between"
-                  >
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="w-7 h-7 rounded-full velora-gradient flex items-center justify-center text-white text-xs font-bold">
-                        <Sparkles className="w-3.5 h-3.5" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-white leading-none">New Member</p>
-                        <p className="text-[10px] text-zinc-400 font-mono mt-0.5">@new_creator</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] text-[#FF6E5A] font-medium">
-                      <span>• New User (Goes to Create)</span>
-                      <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
-                    </div>
-                  </button>
-                </div>
-              </div>
-
               {/* Tab Switcher */}
               <div className="flex p-1 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
                 <button
                   type="button"
-                  onClick={() => setAuthMode('login')}
+                  onClick={() => { setAuthMode('login'); setAuthError(null); }}
                   className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${
                     authMode === 'login' 
                       ? 'bg-white text-black shadow-md' 
@@ -262,7 +177,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setAuthMode('signup')}
+                  onClick={() => { setAuthMode('signup'); setAuthError(null); }}
                   className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${
                     authMode === 'signup' 
                       ? 'bg-white text-black shadow-md' 
@@ -272,6 +187,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   Create Account
                 </button>
               </div>
+
+              {authError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+                  {authError}
+                </div>
+              )}
 
               {/* Custom Credentials Form */}
               <form onSubmit={handleFormSubmit} className="space-y-3.5">
@@ -339,10 +260,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full py-3 rounded-2xl text-xs font-bold velora-gradient text-white velora-glow shadow-lg hover:opacity-95 active:scale-95 transition-all mt-4 flex items-center justify-center gap-2"
+                  disabled={authLoading}
+                  className="w-full py-3 rounded-2xl text-xs font-bold velora-gradient text-white velora-glow shadow-lg hover:opacity-95 active:scale-95 transition-all mt-4 flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   <Check className="w-4 h-4" />
-                  <span>{authMode === 'login' ? 'Log In to Direct' : 'Create Account & Begin'}</span>
+                  <span>{authLoading ? 'Please wait...' : authMode === 'login' ? 'Log In to Direct' : 'Create Account & Begin'}</span>
                 </button>
               </form>
 

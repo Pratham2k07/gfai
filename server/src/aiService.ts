@@ -95,10 +95,20 @@ export class AIService {
       });
     }
 
-    // Current user message
+    // Current user message (with true multimodal image support for data URLs)
     const userParts: any[] = [{ text: incomingMessage }];
     if (imageUrl) {
-      userParts.push({ text: `[Sent an image]: ${imageUrl}` });
+      const dataUrlMatch = imageUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (dataUrlMatch) {
+        userParts.push({
+          inlineData: {
+            mimeType: dataUrlMatch[1],
+            data: dataUrlMatch[2]
+          }
+        });
+      } else {
+        userParts.push({ text: `[Sent an image]: ${imageUrl}` });
+      }
     }
 
     contents.push({

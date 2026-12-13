@@ -8,6 +8,10 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  handle?: string;
+  avatar?: string;
+  bio?: string;
+  password_hash?: string;
   created_at: string;
   preferences: UserPreferences;
 }
