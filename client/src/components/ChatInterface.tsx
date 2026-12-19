@@ -677,17 +677,57 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
               {dedupeMessages(currentMessages).map((msg, idx, arr) => {
                 const isLatest = idx === arr.length - 1 && msg.sender === 'user';
                 const isSeen = isLatest && Boolean(activePendingReply?.isSeen || msg.status === 'read' || msg.status === 'seen');
+
+                const currDate = msg.timestamp ? new Date(msg.timestamp) : null;
+                const prevMsg = idx > 0 ? arr[idx - 1] : null;
+                const prevDate = prevMsg?.timestamp ? new Date(prevMsg.timestamp) : null;
+                const hasValidCurr = currDate && !Number.isNaN(currDate.getTime());
+                const hasValidPrev = prevDate && !Number.isNaN(prevDate.getTime());
+
+                const showTimeDivider = Boolean(
+                  hasValidCurr && (
+                    idx === 0 ||
+                    !hasValidPrev ||
+                    (currDate!.getTime() - prevDate!.getTime() >= 2 * 60 * 60 * 1000) ||
+                    currDate!.toDateString() !== prevDate!.toDateString()
+                  )
+                );
+
+                let timeLabel = '';
+                if (showTimeDivider && currDate) {
+                  const now = new Date();
+                  const yesterday = new Date(now);
+                  yesterday.setDate(now.getDate() - 1);
+                  const timeStr = currDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                  if (currDate.toDateString() === now.toDateString()) {
+                    timeLabel = `Today, ${timeStr}`;
+                  } else if (currDate.toDateString() === yesterday.toDateString()) {
+                    timeLabel = `Yesterday, ${timeStr}`;
+                  } else {
+                    const dateStr = currDate.toLocaleDateString([], { month: 'short', day: 'numeric', ...(currDate.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+                    timeLabel = `${dateStr}, ${timeStr}`;
+                  }
+                }
+
                 return (
-                  <ChatMessageBubble
-                    key={msg.id}
-                    message={msg}
-                    girlfriendAvatar={activeCharacter.avatar}
-                    theme={theme}
-                    onImageClick={(url) => setEnlargedImage(url)}
-                    onToggleLike={handleToggleLike}
-                    isLatestUserMessage={isLatest}
-                    statusText={isSeen ? 'Seen' : 'Delivered'}
-                  />
+                  <React.Fragment key={msg.id}>
+                    {showTimeDivider && timeLabel && (
+                      <div className="flex justify-center my-4 select-none">
+                        <span className="text-[11px] font-medium tracking-wide text-zinc-500">
+                          {timeLabel}
+                        </span>
+                      </div>
+                    )}
+                    <ChatMessageBubble
+                      message={msg}
+                      girlfriendAvatar={activeCharacter.avatar}
+                      theme={theme}
+                      onImageClick={(url) => setEnlargedImage(url)}
+                      onToggleLike={handleToggleLike}
+                      isLatestUserMessage={isLatest}
+                      statusText={isSeen ? 'Seen' : 'Delivered'}
+                    />
+                  </React.Fragment>
                 );
               })}
 

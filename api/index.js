@@ -11,6 +11,48 @@ import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import { v4 as uuidv4 } from "uuid";
+
+// server/src/supabase.ts
+import { createClient } from "@supabase/supabase-js";
+var cachedClient = null;
+var cachedKey = "";
+var NoopWebSocket = class _NoopWebSocket {
+  static CONNECTING = 0;
+  static OPEN = 1;
+  static CLOSING = 2;
+  static CLOSED = 3;
+  readyState = _NoopWebSocket.CLOSED;
+  addEventListener() {
+  }
+  removeEventListener() {
+  }
+  send() {
+  }
+  close() {
+  }
+};
+function getSupabase() {
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)?.trim();
+  if (!url || !key) return null;
+  const cacheId = `${url}::${key.slice(0, 12)}`;
+  if (cachedClient && cachedKey === cacheId) {
+    return cachedClient;
+  }
+  cachedClient = createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false
+    },
+    realtime: {
+      transport: typeof globalThis.WebSocket !== "undefined" ? globalThis.WebSocket : NoopWebSocket
+    }
+  });
+  cachedKey = cacheId;
+  return cachedClient;
+}
+
+// server/src/db.ts
 var __filename = fileURLToPath(import.meta.url);
 var __dirname = path.dirname(__filename);
 var isVercel = Boolean(process.env.VERCEL);
@@ -25,234 +67,6 @@ var DEFAULT_SETTINGS = {
   proactiveMessages: true,
   realisticDelays: true
 };
-var SEED_CHARACTERS = [
-  {
-    id: "char-aanya",
-    user_id: "user-default",
-    name: "Aanya Sharma",
-    handle: "aanya.sharma",
-    age: 22,
-    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80",
-    introduction: "Hey! Just grabbed a matcha latte, what are you up to today?",
-    backstory: "Aanya is a 22-year-old UX designer living in Mumbai. She loves cozy monsoon evenings, indie acoustic music, trying new street food, and late-night candid conversations. She's incredibly supportive, has a warm playful sense of humor, and uses casual Hinglish naturally.",
-    appearance: {
-      nationality: "Indian",
-      ethnicity: "South Asian",
-      skinTone: "Wheatish / Warm Honey",
-      skinToneHex: "#c68b59",
-      hairColor: "Dark Chestnut",
-      hairstyle: "Soft wavy shoulder-length",
-      eyeColor: "Deep Brown",
-      eyeShape: "Almond shaped",
-      bodyType: "Petite & slender",
-      height: `5'4" (162 cm)`,
-      facialFeatures: ["Cute dimples when smiling", "Dewy glowing skin"],
-      clothingStyle: "Cozy chic oversized hoodies and denim",
-      overallAppearance: "Warm smiling eyes, expressive gestures, radiant aesthetic"
-    },
-    personality: ["Caring and affectionate", "Funny and playful", "Romantic"],
-    behaviour_settings: {
-      affection: 85,
-      romantic: 70,
-      humour: 80,
-      jealousy: 30,
-      talkativeness: 85,
-      expressiveness: 90,
-      playfulness: 85
-    },
-    communication_preferences: {
-      language: "Hinglish",
-      formality: "Casual",
-      replyLength: "Balanced",
-      useEmojis: true
-    },
-    relationship_level: 2,
-    relationship_title: "Getting Familiar",
-    xp: 140,
-    proactive_enabled: true,
-    is_online: true,
-    has_story: true,
-    custom_status: "enjoying the rain with music \u2615\u{1F327}\uFE0F",
-    created_at: new Date(Date.now() - 864e5 * 2).toISOString(),
-    updated_at: (/* @__PURE__ */ new Date()).toISOString()
-  },
-  {
-    id: "char-chloe",
-    user_id: "user-default",
-    name: "Chloe Dubois",
-    handle: "chloe.in.lyon",
-    age: 23,
-    avatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=600&q=80",
-    introduction: "Bonjour! Reading in my favorite caf\xE9. Tell me something that made you smile today.",
-    backstory: "Chloe is an art curator and literature lover from Lyon. She is deeply romantic, calm, thoughtful, and adores philosophical chats under starry skies. She notices the subtle details in everything you say and makes you feel deeply listened to.",
-    appearance: {
-      nationality: "French",
-      ethnicity: "Western European",
-      skinTone: "Fair / Light Rosy",
-      skinToneHex: "#fde7d9",
-      hairColor: "Sun-kissed Blonde",
-      hairstyle: "Effortless french bob",
-      eyeColor: "Hazel Green",
-      eyeShape: "Cat-eye tilt",
-      bodyType: "Tall & elegant",
-      height: `5'7" (170 cm)`,
-      facialFeatures: ["Sun-kissed freckles on nose", "Delicate cheekbones"],
-      clothingStyle: "Vintage Parisian coats, soft knit sweaters and berets",
-      overallAppearance: "Elegantly composed, dreamy gaze, gentle aura"
-    },
-    personality: ["Romantic", "Calm and understanding", "Intelligent and mature"],
-    behaviour_settings: {
-      affection: 80,
-      romantic: 90,
-      humour: 50,
-      jealousy: 20,
-      talkativeness: 65,
-      expressiveness: 80,
-      playfulness: 60
-    },
-    communication_preferences: {
-      language: "English",
-      formality: "Casual",
-      replyLength: "Balanced",
-      useEmojis: true
-    },
-    relationship_level: 3,
-    relationship_title: "Close Connection",
-    xp: 320,
-    proactive_enabled: true,
-    is_online: true,
-    has_story: true,
-    custom_status: "sketching in the afternoon sun \u{1F3A8}",
-    created_at: new Date(Date.now() - 864e5 * 4).toISOString(),
-    updated_at: (/* @__PURE__ */ new Date()).toISOString()
-  },
-  {
-    id: "char-maya",
-    user_id: "user-default",
-    name: "Maya Patel",
-    handle: "maya_codes",
-    age: 21,
-    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=600&q=80",
-    introduction: "Don't flatter yourself, but I actually missed you today. What's the tea?",
-    backstory: "Maya is a spunky computer science grad student who roasts you with love. She acts nonchalant and slightly savage, but is secretly protective and cares deeply. She loves memes, video games, spicy snacks, and spontaneous banter.",
-    appearance: {
-      nationality: "Indian-American",
-      ethnicity: "South Asian",
-      skinTone: "Golden Tan / Olive",
-      skinToneHex: "#d8a878",
-      hairColor: "Jet Black with subtle purple highlights",
-      hairstyle: "High ponytail with face-framing strands",
-      eyeColor: "Dark Amber",
-      eyeShape: "Deep-set expressive eyes",
-      bodyType: "Athletic & toned",
-      height: `5'5" (165 cm)`,
-      facialFeatures: ["Sharp jawline", "Cute beauty mark near lip"],
-      clothingStyle: "Graphic tees, leather jackets, chunky sneakers",
-      overallAppearance: "Playful smirk, sharp expressive eyes, effortlessly cool"
-    },
-    personality: ["Savage and sarcastic", "Funny and playful", "Slightly possessive"],
-    behaviour_settings: {
-      affection: 65,
-      romantic: 60,
-      humour: 95,
-      jealousy: 55,
-      talkativeness: 75,
-      expressiveness: 85,
-      playfulness: 95
-    },
-    communication_preferences: {
-      language: "Hinglish",
-      formality: "Casual",
-      replyLength: "Short",
-      useEmojis: true
-    },
-    relationship_level: 2,
-    relationship_title: "Playful Banter",
-    xp: 190,
-    proactive_enabled: true,
-    is_online: true,
-    has_story: true,
-    custom_status: "beating my high score \u{1F3AE}\u{1F525}",
-    created_at: new Date(Date.now() - 864e5 * 1).toISOString(),
-    updated_at: (/* @__PURE__ */ new Date()).toISOString()
-  }
-];
-var SEED_MESSAGES = [
-  {
-    id: "msg-1",
-    character_id: "char-aanya",
-    user_id: "user-default",
-    sender: "girlfriend",
-    message: "Hey! Finally got some free time. Chai pee rahe ho ya coffee? \u2615",
-    status: "read",
-    timestamp: new Date(Date.now() - 36e5 * 3).toISOString()
-  },
-  {
-    id: "msg-2",
-    character_id: "char-aanya",
-    user_id: "user-default",
-    sender: "user",
-    message: "Hey Aanya! Coffee right now, working on a new project.",
-    status: "read",
-    timestamp: new Date(Date.now() - 36e5 * 2.8).toISOString()
-  },
-  {
-    id: "msg-3",
-    character_id: "char-aanya",
-    user_id: "user-default",
-    sender: "girlfriend",
-    message: "Oof working hard as always! Proud of you yaar. Don't forget to stretch your back and take a 5 min breather okay? \u{1F917}",
-    status: "read",
-    timestamp: new Date(Date.now() - 36e5 * 2.5).toISOString()
-  },
-  {
-    id: "msg-4",
-    character_id: "char-chloe",
-    user_id: "user-default",
-    sender: "girlfriend",
-    message: "Good afternoon! I saw this painting today and immediately thought of that story you told me about your hometown. \u2728",
-    status: "read",
-    timestamp: new Date(Date.now() - 36e5 * 5).toISOString()
-  },
-  {
-    id: "msg-5",
-    character_id: "char-maya",
-    user_id: "user-default",
-    sender: "girlfriend",
-    message: "Look who decided to show up! Just so you know, my code worked on the first try today so basically I'm a genius now \u{1F485}",
-    status: "read",
-    timestamp: new Date(Date.now() - 36e5 * 1.5).toISOString()
-  }
-];
-var SEED_MEMORIES = [
-  {
-    id: "mem-1",
-    character_id: "char-aanya",
-    category: "preference",
-    memory_content: "Loves drinking coffee when working on intense coding sessions.",
-    importance: 4,
-    created_at: new Date(Date.now() - 864e5).toISOString(),
-    updated_at: new Date(Date.now() - 864e5).toISOString()
-  },
-  {
-    id: "mem-2",
-    character_id: "char-aanya",
-    category: "hobby",
-    memory_content: "Passionate about building modern tech and apps.",
-    importance: 5,
-    created_at: new Date(Date.now() - 864e5).toISOString(),
-    updated_at: new Date(Date.now() - 864e5).toISOString()
-  },
-  {
-    id: "mem-3",
-    character_id: "char-chloe",
-    category: "personal",
-    memory_content: "Appreciates quiet moments and deep thoughtful conversations.",
-    importance: 4,
-    created_at: new Date(Date.now() - 864e5 * 2).toISOString(),
-    updated_at: new Date(Date.now() - 864e5 * 2).toISOString()
-  }
-];
 var Database = class {
   cache = null;
   writeLock = Promise.resolve();
@@ -265,31 +79,15 @@ var Database = class {
       let needsSave = false;
       if (this.cache && Array.isArray(this.cache.characters)) {
         for (const char of this.cache.characters) {
-          const seed = SEED_CHARACTERS.find((s) => s.id === char.id);
-          if (seed) {
-            if (!char.handle) {
-              char.handle = seed.handle;
-              needsSave = true;
-            }
-            if (char.has_story === void 0) {
-              char.has_story = seed.has_story;
-              needsSave = true;
-            }
-            if (!char.appearance.nationality) {
-              char.appearance = { ...seed.appearance, ...char.appearance };
-              needsSave = true;
-            }
-          } else {
-            if (!char.handle) {
-              char.handle = char.name.toLowerCase().replace(/[^a-z0-9]/g, "_");
-              needsSave = true;
-            }
-            if (!char.appearance.nationality) {
-              char.appearance.nationality = "Not specified";
-              char.appearance.skinTone = "Natural";
-              char.appearance.skinToneHex = "#d8a878";
-              needsSave = true;
-            }
+          if (!char.handle) {
+            char.handle = char.name.toLowerCase().replace(/[^a-z0-9]/g, "_");
+            needsSave = true;
+          }
+          if (!char.appearance.nationality) {
+            char.appearance.nationality = "Not specified";
+            char.appearance.skinTone = "Natural";
+            char.appearance.skinToneHex = "#d8a878";
+            needsSave = true;
           }
         }
       }
@@ -338,38 +136,70 @@ var Database = class {
   }
   // --- Characters ---
   async getCharacters(userId = "user-default") {
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("characters").select("*").eq("user_id", userId).order("created_at", { ascending: true });
+      if (!error && data) return data;
+      console.warn("[Supabase] getCharacters failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     return db2.characters.filter((c) => c.user_id === userId);
   }
   async getCharacterById(id) {
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("characters").select("*").eq("id", id).maybeSingle();
+      if (!error) return data || null;
+      console.warn("[Supabase] getCharacterById failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     return db2.characters.find((c) => c.id === id) || null;
   }
   async createCharacter(characterData) {
-    const db2 = await this.ensureInitialized();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
     const newChar = {
       ...characterData,
       id: `char-${uuidv4().slice(0, 8)}`,
-      created_at: (/* @__PURE__ */ new Date()).toISOString(),
-      updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      created_at: now,
+      updated_at: now
     };
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("characters").insert(newChar).select("*").single();
+      if (!error && data) return data;
+      console.warn("[Supabase] createCharacter failed:", error?.message);
+    }
+    const db2 = await this.ensureInitialized();
     db2.characters.push(newChar);
     await this.save();
     return newChar;
   }
   async updateCharacter(id, updates) {
+    const updated_at = (/* @__PURE__ */ new Date()).toISOString();
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("characters").update({ ...updates, updated_at }).eq("id", id).select("*").maybeSingle();
+      if (!error) return data || null;
+      console.warn("[Supabase] updateCharacter failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     const index = db2.characters.findIndex((c) => c.id === id);
     if (index === -1) return null;
     db2.characters[index] = {
       ...db2.characters[index],
       ...updates,
-      updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      updated_at
     };
     await this.save();
     return db2.characters[index];
   }
   async deleteCharacter(id) {
+    const sb = getSupabase();
+    if (sb) {
+      const { error } = await sb.from("characters").delete().eq("id", id);
+      if (!error) return true;
+      console.warn("[Supabase] deleteCharacter failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     const prevLen = db2.characters.length;
     db2.characters = db2.characters.filter((c) => c.id !== id);
@@ -379,46 +209,79 @@ var Database = class {
     return db2.characters.length < prevLen;
   }
   async upsertCharacter(char) {
-    const db2 = await this.ensureInitialized();
-    const idx = db2.characters.findIndex((c) => c.id === char.id);
-    if (idx !== -1) {
-      db2.characters[idx] = { ...db2.characters[idx], ...char, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
-      await this.save();
-      return db2.characters[idx];
-    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
     const hydrated = {
       ...char,
       user_id: char.user_id || "user-default",
-      created_at: char.created_at || (/* @__PURE__ */ new Date()).toISOString(),
-      updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      created_at: char.created_at || now,
+      updated_at: now
     };
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("characters").upsert(hydrated, { onConflict: "id" }).select("*").single();
+      if (!error && data) return data;
+      console.warn("[Supabase] upsertCharacter failed:", error?.message);
+    }
+    const db2 = await this.ensureInitialized();
+    const idx = db2.characters.findIndex((c) => c.id === char.id);
+    if (idx !== -1) {
+      db2.characters[idx] = { ...db2.characters[idx], ...char, updated_at: now };
+      await this.save();
+      return db2.characters[idx];
+    }
     db2.characters.push(hydrated);
     await this.save();
     return hydrated;
   }
   // --- Messages ---
   async getMessages(characterId, limit = 100) {
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("messages").select("*").eq("character_id", characterId).order("timestamp", { ascending: true }).limit(limit);
+      if (!error && data) return data;
+      console.warn("[Supabase] getMessages failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     const msgs = db2.messages.filter((m) => m.character_id === characterId);
     return msgs.slice(-limit);
   }
   async addMessage(msg) {
-    const db2 = await this.ensureInitialized();
     const newMsg = {
       ...msg,
       id: `msg-${uuidv4()}`,
       timestamp: msg.timestamp || (/* @__PURE__ */ new Date()).toISOString()
     };
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("messages").insert(newMsg).select("*").single();
+      if (!error && data) return data;
+      console.warn("[Supabase] addMessage failed:", error?.message);
+    }
+    const db2 = await this.ensureInitialized();
     db2.messages.push(newMsg);
     await this.save();
     return newMsg;
   }
   async clearMessages(characterId) {
+    const sb = getSupabase();
+    if (sb) {
+      const { error } = await sb.from("messages").delete().eq("character_id", characterId);
+      if (!error) return;
+      console.warn("[Supabase] clearMessages failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     db2.messages = db2.messages.filter((m) => m.character_id !== characterId);
     await this.save();
   }
   async toggleMessageLike(messageId) {
+    const sb = getSupabase();
+    if (sb) {
+      const { data: existing } = await sb.from("messages").select("liked").eq("id", messageId).maybeSingle();
+      if (!existing) return null;
+      const { data, error } = await sb.from("messages").update({ liked: !existing.liked }).eq("id", messageId).select("*").single();
+      if (!error && data) return data;
+      console.warn("[Supabase] toggleMessageLike failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     const msg = db2.messages.find((m) => m.id === messageId);
     if (!msg) return null;
@@ -427,6 +290,12 @@ var Database = class {
     return msg;
   }
   async updateMessageStatus(messageId, status) {
+    const sb = getSupabase();
+    if (sb) {
+      const { error } = await sb.from("messages").update({ status }).eq("id", messageId);
+      if (!error) return;
+      console.warn("[Supabase] updateMessageStatus failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     const msg = db2.messages.find((m) => m.id === messageId);
     if (msg) {
@@ -436,34 +305,60 @@ var Database = class {
   }
   // --- Memories ---
   async getMemories(characterId) {
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("memories").select("*").eq("character_id", characterId).order("created_at", { ascending: true });
+      if (!error && data) return data;
+      console.warn("[Supabase] getMemories failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     return db2.memories.filter((m) => m.character_id === characterId);
   }
   async addMemory(memory) {
-    const db2 = await this.ensureInitialized();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
     const newMem = {
       ...memory,
       id: `mem-${uuidv4().slice(0, 8)}`,
-      created_at: (/* @__PURE__ */ new Date()).toISOString(),
-      updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      created_at: now,
+      updated_at: now
     };
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("memories").insert(newMem).select("*").single();
+      if (!error && data) return data;
+      console.warn("[Supabase] addMemory failed:", error?.message);
+    }
+    const db2 = await this.ensureInitialized();
     db2.memories.push(newMem);
     await this.save();
     return newMem;
   }
   async updateMemory(memoryId, updates) {
+    const updated_at = (/* @__PURE__ */ new Date()).toISOString();
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("memories").update({ ...updates, updated_at }).eq("id", memoryId).select("*").maybeSingle();
+      if (!error) return data || null;
+      console.warn("[Supabase] updateMemory failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     const index = db2.memories.findIndex((m) => m.id === memoryId);
     if (index === -1) return null;
     db2.memories[index] = {
       ...db2.memories[index],
       ...updates,
-      updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      updated_at
     };
     await this.save();
     return db2.memories[index];
   }
   async deleteMemory(memoryId) {
+    const sb = getSupabase();
+    if (sb) {
+      const { error } = await sb.from("memories").delete().eq("id", memoryId);
+      if (!error) return true;
+      console.warn("[Supabase] deleteMemory failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     const prevLen = db2.memories.length;
     db2.memories = db2.memories.filter((m) => m.id !== memoryId);
@@ -472,27 +367,67 @@ var Database = class {
   }
   // --- Users & Auth ---
   async getUserByEmail(email) {
-    const db2 = await this.ensureInitialized();
     const normalized = email.trim().toLowerCase();
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("users").select("*").ilike("email", normalized).maybeSingle();
+      if (!error) return data || void 0;
+      console.warn("[Supabase] getUserByEmail failed:", error?.message);
+    }
+    const db2 = await this.ensureInitialized();
     return db2.users.find((u) => u.email.toLowerCase() === normalized);
   }
   async getUserById(id) {
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("users").select("*").eq("id", id).maybeSingle();
+      if (!error) return data || void 0;
+      console.warn("[Supabase] getUserById failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     return db2.users.find((u) => u.id === id);
   }
   async createUser(user) {
-    const db2 = await this.ensureInitialized();
     const newUser = {
       ...user,
       id: `user-${uuidv4()}`,
       created_at: (/* @__PURE__ */ new Date()).toISOString()
     };
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from("users").insert(newUser).select("*").single();
+      if (!error && data) return data;
+      console.warn("[Supabase] createUser failed:", error?.message);
+    }
+    const db2 = await this.ensureInitialized();
     db2.users.push(newUser);
     await this.save();
     return newUser;
   }
   // --- Settings (Per-User Isolated) ---
   async getSettings(userId) {
+    const sb = getSupabase();
+    if (sb && userId && userId !== "user-default") {
+      const { data, error } = await sb.from("user_settings").select("*").eq("user_id", userId).maybeSingle();
+      if (!error && data) {
+        return {
+          apiKey: data.api_key || process.env.GEMINI_API_KEY || "",
+          apiProvider: data.api_provider || "gemini",
+          model: data.model || DEFAULT_SETTINGS.model,
+          soundEnabled: data.sound_enabled ?? true,
+          theme: data.theme || "dark",
+          proactiveMessages: data.proactive_messages ?? true,
+          realisticDelays: data.realistic_delays ?? true
+        };
+      }
+      if (!error) {
+        return {
+          ...DEFAULT_SETTINGS,
+          apiKey: process.env.GEMINI_API_KEY || ""
+        };
+      }
+      console.warn("[Supabase] getSettings failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     const userScoped = userId && db2.userSettings?.[userId] ? db2.userSettings[userId] : db2.settings;
     return {
@@ -502,6 +437,30 @@ var Database = class {
     };
   }
   async updateSettings(settings, userId) {
+    const sb = getSupabase();
+    if (sb && userId && userId !== "user-default") {
+      const current = await this.getSettings(userId);
+      const merged = { ...current, ...settings };
+      const row = {
+        user_id: userId,
+        api_key: settings.apiKey !== void 0 ? settings.apiKey : merged.apiKey === process.env.GEMINI_API_KEY ? "" : merged.apiKey,
+        api_provider: merged.apiProvider,
+        model: merged.model,
+        sound_enabled: merged.soundEnabled,
+        theme: merged.theme,
+        proactive_messages: merged.proactiveMessages,
+        realistic_delays: merged.realisticDelays,
+        updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      const { error } = await sb.from("user_settings").upsert(row, { onConflict: "user_id" });
+      if (!error) {
+        return {
+          ...merged,
+          apiKey: merged.apiKey || process.env.GEMINI_API_KEY || ""
+        };
+      }
+      console.warn("[Supabase] updateSettings failed:", error?.message);
+    }
     const db2 = await this.ensureInitialized();
     if (userId && userId !== "user-default") {
       if (!db2.userSettings) db2.userSettings = {};

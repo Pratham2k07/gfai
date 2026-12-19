@@ -22,6 +22,7 @@
   "description": "Customizable AI Companion Chat Platform",
   "dependencies": {
     "@google/genai": "^2.32.0",
+    "@supabase/supabase-js": "^2.109.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",
     "esbuild": "^0.28.2",

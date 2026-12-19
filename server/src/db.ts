@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { Character, Message, Memory, User, AppSettings } from './types.js';
 import { v4 as uuidv4 } from 'uuid';
+import { getSupabase } from './supabase.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,236 +30,6 @@ const DEFAULT_SETTINGS: AppSettings = {
   realisticDelays: true,
 };
 
-const SEED_CHARACTERS: Character[] = [
-  {
-    id: 'char-aanya',
-    user_id: 'user-default',
-    name: 'Aanya Sharma',
-    handle: 'aanya.sharma',
-    age: 22,
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
-    introduction: "Hey! Just grabbed a matcha latte, what are you up to today?",
-    backstory: "Aanya is a 22-year-old UX designer living in Mumbai. She loves cozy monsoon evenings, indie acoustic music, trying new street food, and late-night candid conversations. She's incredibly supportive, has a warm playful sense of humor, and uses casual Hinglish naturally.",
-    appearance: {
-      nationality: 'Indian',
-      ethnicity: 'South Asian',
-      skinTone: 'Wheatish / Warm Honey',
-      skinToneHex: '#c68b59',
-      hairColor: 'Dark Chestnut',
-      hairstyle: 'Soft wavy shoulder-length',
-      eyeColor: 'Deep Brown',
-      eyeShape: 'Almond shaped',
-      bodyType: 'Petite & slender',
-      height: '5\'4" (162 cm)',
-      facialFeatures: ['Cute dimples when smiling', 'Dewy glowing skin'],
-      clothingStyle: 'Cozy chic oversized hoodies and denim',
-      overallAppearance: 'Warm smiling eyes, expressive gestures, radiant aesthetic'
-    },
-    personality: ['Caring and affectionate', 'Funny and playful', 'Romantic'],
-    behaviour_settings: {
-      affection: 85,
-      romantic: 70,
-      humour: 80,
-      jealousy: 30,
-      talkativeness: 85,
-      expressiveness: 90,
-      playfulness: 85
-    },
-    communication_preferences: {
-      language: 'Hinglish',
-      formality: 'Casual',
-      replyLength: 'Balanced',
-      useEmojis: true
-    },
-    relationship_level: 2,
-    relationship_title: 'Getting Familiar',
-    xp: 140,
-    proactive_enabled: true,
-    is_online: true,
-    has_story: true,
-    custom_status: 'enjoying the rain with music ☕🌧️',
-    created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-    updated_at: new Date().toISOString()
-  },
-  {
-    id: 'char-chloe',
-    user_id: 'user-default',
-    name: 'Chloe Dubois',
-    handle: 'chloe.in.lyon',
-    age: 23,
-    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=600&q=80',
-    introduction: "Bonjour! Reading in my favorite café. Tell me something that made you smile today.",
-    backstory: "Chloe is an art curator and literature lover from Lyon. She is deeply romantic, calm, thoughtful, and adores philosophical chats under starry skies. She notices the subtle details in everything you say and makes you feel deeply listened to.",
-    appearance: {
-      nationality: 'French',
-      ethnicity: 'Western European',
-      skinTone: 'Fair / Light Rosy',
-      skinToneHex: '#fde7d9',
-      hairColor: 'Sun-kissed Blonde',
-      hairstyle: 'Effortless french bob',
-      eyeColor: 'Hazel Green',
-      eyeShape: 'Cat-eye tilt',
-      bodyType: 'Tall & elegant',
-      height: '5\'7" (170 cm)',
-      facialFeatures: ['Sun-kissed freckles on nose', 'Delicate cheekbones'],
-      clothingStyle: 'Vintage Parisian coats, soft knit sweaters and berets',
-      overallAppearance: 'Elegantly composed, dreamy gaze, gentle aura'
-    },
-    personality: ['Romantic', 'Calm and understanding', 'Intelligent and mature'],
-    behaviour_settings: {
-      affection: 80,
-      romantic: 90,
-      humour: 50,
-      jealousy: 20,
-      talkativeness: 65,
-      expressiveness: 80,
-      playfulness: 60
-    },
-    communication_preferences: {
-      language: 'English',
-      formality: 'Casual',
-      replyLength: 'Balanced',
-      useEmojis: true
-    },
-    relationship_level: 3,
-    relationship_title: 'Close Connection',
-    xp: 320,
-    proactive_enabled: true,
-    is_online: true,
-    has_story: true,
-    custom_status: 'sketching in the afternoon sun 🎨',
-    created_at: new Date(Date.now() - 86400000 * 4).toISOString(),
-    updated_at: new Date().toISOString()
-  },
-  {
-    id: 'char-maya',
-    user_id: 'user-default',
-    name: 'Maya Patel',
-    handle: 'maya_codes',
-    age: 21,
-    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=600&q=80',
-    introduction: "Don't flatter yourself, but I actually missed you today. What's the tea?",
-    backstory: "Maya is a spunky computer science grad student who roasts you with love. She acts nonchalant and slightly savage, but is secretly protective and cares deeply. She loves memes, video games, spicy snacks, and spontaneous banter.",
-    appearance: {
-      nationality: 'Indian-American',
-      ethnicity: 'South Asian',
-      skinTone: 'Golden Tan / Olive',
-      skinToneHex: '#d8a878',
-      hairColor: 'Jet Black with subtle purple highlights',
-      hairstyle: 'High ponytail with face-framing strands',
-      eyeColor: 'Dark Amber',
-      eyeShape: 'Deep-set expressive eyes',
-      bodyType: 'Athletic & toned',
-      height: '5\'5" (165 cm)',
-      facialFeatures: ['Sharp jawline', 'Cute beauty mark near lip'],
-      clothingStyle: 'Graphic tees, leather jackets, chunky sneakers',
-      overallAppearance: 'Playful smirk, sharp expressive eyes, effortlessly cool'
-    },
-    personality: ['Savage and sarcastic', 'Funny and playful', 'Slightly possessive'],
-    behaviour_settings: {
-      affection: 65,
-      romantic: 60,
-      humour: 95,
-      jealousy: 55,
-      talkativeness: 75,
-      expressiveness: 85,
-      playfulness: 95
-    },
-    communication_preferences: {
-      language: 'Hinglish',
-      formality: 'Casual',
-      replyLength: 'Short',
-      useEmojis: true
-    },
-    relationship_level: 2,
-    relationship_title: 'Playful Banter',
-    xp: 190,
-    proactive_enabled: true,
-    is_online: true,
-    has_story: true,
-    custom_status: 'beating my high score 🎮🔥',
-    created_at: new Date(Date.now() - 86400000 * 1).toISOString(),
-    updated_at: new Date().toISOString()
-  }
-];
-
-const SEED_MESSAGES: Message[] = [
-  {
-    id: 'msg-1',
-    character_id: 'char-aanya',
-    user_id: 'user-default',
-    sender: 'girlfriend',
-    message: "Hey! Finally got some free time. Chai pee rahe ho ya coffee? ☕",
-    status: 'read',
-    timestamp: new Date(Date.now() - 3600000 * 3).toISOString()
-  },
-  {
-    id: 'msg-2',
-    character_id: 'char-aanya',
-    user_id: 'user-default',
-    sender: 'user',
-    message: "Hey Aanya! Coffee right now, working on a new project.",
-    status: 'read',
-    timestamp: new Date(Date.now() - 3600000 * 2.8).toISOString()
-  },
-  {
-    id: 'msg-3',
-    character_id: 'char-aanya',
-    user_id: 'user-default',
-    sender: 'girlfriend',
-    message: "Oof working hard as always! Proud of you yaar. Don't forget to stretch your back and take a 5 min breather okay? 🤗",
-    status: 'read',
-    timestamp: new Date(Date.now() - 3600000 * 2.5).toISOString()
-  },
-  {
-    id: 'msg-4',
-    character_id: 'char-chloe',
-    user_id: 'user-default',
-    sender: 'girlfriend',
-    message: "Good afternoon! I saw this painting today and immediately thought of that story you told me about your hometown. ✨",
-    status: 'read',
-    timestamp: new Date(Date.now() - 3600000 * 5).toISOString()
-  },
-  {
-    id: 'msg-5',
-    character_id: 'char-maya',
-    user_id: 'user-default',
-    sender: 'girlfriend',
-    message: "Look who decided to show up! Just so you know, my code worked on the first try today so basically I'm a genius now 💅",
-    status: 'read',
-    timestamp: new Date(Date.now() - 3600000 * 1.5).toISOString()
-  }
-];
-
-const SEED_MEMORIES: Memory[] = [
-  {
-    id: 'mem-1',
-    character_id: 'char-aanya',
-    category: 'preference',
-    memory_content: 'Loves drinking coffee when working on intense coding sessions.',
-    importance: 4,
-    created_at: new Date(Date.now() - 86400000).toISOString(),
-    updated_at: new Date(Date.now() - 86400000).toISOString()
-  },
-  {
-    id: 'mem-2',
-    character_id: 'char-aanya',
-    category: 'hobby',
-    memory_content: 'Passionate about building modern tech and apps.',
-    importance: 5,
-    created_at: new Date(Date.now() - 86400000).toISOString(),
-    updated_at: new Date(Date.now() - 86400000).toISOString()
-  },
-  {
-    id: 'mem-3',
-    character_id: 'char-chloe',
-    category: 'personal',
-    memory_content: 'Appreciates quiet moments and deep thoughtful conversations.',
-    importance: 4,
-    created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-    updated_at: new Date(Date.now() - 86400000 * 2).toISOString()
-  }
-];
 
 class Database {
   private cache: DatabaseSchema | null = null;
@@ -276,25 +47,15 @@ class Database {
       // Upgrade existing characters if any new fields (nationality, handle, skin tone) are missing
       if (this.cache && Array.isArray(this.cache.characters)) {
         for (const char of this.cache.characters) {
-          const seed = SEED_CHARACTERS.find(s => s.id === char.id);
-          if (seed) {
-            if (!char.handle) { char.handle = seed.handle; needsSave = true; }
-            if (char.has_story === undefined) { char.has_story = seed.has_story; needsSave = true; }
-            if (!char.appearance.nationality) {
-              char.appearance = { ...seed.appearance, ...char.appearance };
-              needsSave = true;
-            }
-          } else {
-            if (!char.handle) {
-              char.handle = char.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
-              needsSave = true;
-            }
-            if (!char.appearance.nationality) {
-              char.appearance.nationality = 'Not specified';
-              char.appearance.skinTone = 'Natural';
-              char.appearance.skinToneHex = '#d8a878';
-              needsSave = true;
-            }
+          if (!char.handle) {
+            char.handle = char.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+            needsSave = true;
+          }
+          if (!char.appearance.nationality) {
+            char.appearance.nationality = 'Not specified';
+            char.appearance.skinTone = 'Natural';
+            char.appearance.skinToneHex = '#d8a878';
+            needsSave = true;
           }
         }
       }
@@ -347,29 +108,55 @@ class Database {
 
   // --- Characters ---
   async getCharacters(userId: string = 'user-default'): Promise<Character[]> {
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('characters').select('*').eq('user_id', userId).order('created_at', { ascending: true });
+      if (!error && data) return data as Character[];
+      console.warn('[Supabase] getCharacters failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     return db.characters.filter(c => c.user_id === userId);
   }
 
   async getCharacterById(id: string): Promise<Character | null> {
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('characters').select('*').eq('id', id).maybeSingle();
+      if (!error) return (data as Character) || null;
+      console.warn('[Supabase] getCharacterById failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     return db.characters.find(c => c.id === id) || null;
   }
 
   async createCharacter(characterData: Omit<Character, 'id' | 'created_at' | 'updated_at'>): Promise<Character> {
-    const db = await this.ensureInitialized();
+    const now = new Date().toISOString();
     const newChar: Character = {
       ...characterData,
       id: `char-${uuidv4().slice(0, 8)}`,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      created_at: now,
+      updated_at: now
     };
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('characters').insert(newChar).select('*').single();
+      if (!error && data) return data as Character;
+      console.warn('[Supabase] createCharacter failed:', error?.message);
+    }
+    const db = await this.ensureInitialized();
     db.characters.push(newChar);
     await this.save();
     return newChar;
   }
 
   async updateCharacter(id: string, updates: Partial<Character>): Promise<Character | null> {
+    const updated_at = new Date().toISOString();
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('characters').update({ ...updates, updated_at }).eq('id', id).select('*').maybeSingle();
+      if (!error) return (data as Character) || null;
+      console.warn('[Supabase] updateCharacter failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     const index = db.characters.findIndex(c => c.id === id);
     if (index === -1) return null;
@@ -377,13 +164,19 @@ class Database {
     db.characters[index] = {
       ...db.characters[index],
       ...updates,
-      updated_at: new Date().toISOString()
+      updated_at
     };
     await this.save();
     return db.characters[index];
   }
 
   async deleteCharacter(id: string): Promise<boolean> {
+    const sb = getSupabase();
+    if (sb) {
+      const { error } = await sb.from('characters').delete().eq('id', id);
+      if (!error) return true;
+      console.warn('[Supabase] deleteCharacter failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     const prevLen = db.characters.length;
     db.characters = db.characters.filter(c => c.id !== id);
@@ -395,19 +188,26 @@ class Database {
   }
 
   async upsertCharacter(char: Character): Promise<Character> {
-    const db = await this.ensureInitialized();
-    const idx = db.characters.findIndex(c => c.id === char.id);
-    if (idx !== -1) {
-      db.characters[idx] = { ...db.characters[idx], ...char, updated_at: new Date().toISOString() };
-      await this.save();
-      return db.characters[idx];
-    }
+    const now = new Date().toISOString();
     const hydrated: Character = {
       ...char,
       user_id: char.user_id || 'user-default',
-      created_at: char.created_at || new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      created_at: char.created_at || now,
+      updated_at: now
     };
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('characters').upsert(hydrated, { onConflict: 'id' }).select('*').single();
+      if (!error && data) return data as Character;
+      console.warn('[Supabase] upsertCharacter failed:', error?.message);
+    }
+    const db = await this.ensureInitialized();
+    const idx = db.characters.findIndex(c => c.id === char.id);
+    if (idx !== -1) {
+      db.characters[idx] = { ...db.characters[idx], ...char, updated_at: now };
+      await this.save();
+      return db.characters[idx];
+    }
     db.characters.push(hydrated);
     await this.save();
     return hydrated;
@@ -415,30 +215,61 @@ class Database {
 
   // --- Messages ---
   async getMessages(characterId: string, limit: number = 100): Promise<Message[]> {
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb
+        .from('messages')
+        .select('*')
+        .eq('character_id', characterId)
+        .order('timestamp', { ascending: true })
+        .limit(limit);
+      if (!error && data) return data as Message[];
+      console.warn('[Supabase] getMessages failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     const msgs = db.messages.filter(m => m.character_id === characterId);
     return msgs.slice(-limit);
   }
 
   async addMessage(msg: Omit<Message, 'id' | 'timestamp'> & { timestamp?: string }): Promise<Message> {
-    const db = await this.ensureInitialized();
     const newMsg: Message = {
       ...msg,
       id: `msg-${uuidv4()}`,
       timestamp: msg.timestamp || new Date().toISOString()
     };
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('messages').insert(newMsg).select('*').single();
+      if (!error && data) return data as Message;
+      console.warn('[Supabase] addMessage failed:', error?.message);
+    }
+    const db = await this.ensureInitialized();
     db.messages.push(newMsg);
     await this.save();
     return newMsg;
   }
 
   async clearMessages(characterId: string): Promise<void> {
+    const sb = getSupabase();
+    if (sb) {
+      const { error } = await sb.from('messages').delete().eq('character_id', characterId);
+      if (!error) return;
+      console.warn('[Supabase] clearMessages failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     db.messages = db.messages.filter(m => m.character_id !== characterId);
     await this.save();
   }
 
   async toggleMessageLike(messageId: string): Promise<Message | null> {
+    const sb = getSupabase();
+    if (sb) {
+      const { data: existing } = await sb.from('messages').select('liked').eq('id', messageId).maybeSingle();
+      if (!existing) return null;
+      const { data, error } = await sb.from('messages').update({ liked: !existing.liked }).eq('id', messageId).select('*').single();
+      if (!error && data) return data as Message;
+      console.warn('[Supabase] toggleMessageLike failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     const msg = db.messages.find(m => m.id === messageId);
     if (!msg) return null;
@@ -448,6 +279,12 @@ class Database {
   }
 
   async updateMessageStatus(messageId: string, status: 'sent' | 'delivered' | 'read' | 'seen'): Promise<void> {
+    const sb = getSupabase();
+    if (sb) {
+      const { error } = await sb.from('messages').update({ status }).eq('id', messageId);
+      if (!error) return;
+      console.warn('[Supabase] updateMessageStatus failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     const msg = db.messages.find(m => m.id === messageId);
     if (msg) {
@@ -458,24 +295,44 @@ class Database {
 
   // --- Memories ---
   async getMemories(characterId: string): Promise<Memory[]> {
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('memories').select('*').eq('character_id', characterId).order('created_at', { ascending: true });
+      if (!error && data) return data as Memory[];
+      console.warn('[Supabase] getMemories failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     return db.memories.filter(m => m.character_id === characterId);
   }
 
   async addMemory(memory: Omit<Memory, 'id' | 'created_at' | 'updated_at'>): Promise<Memory> {
-    const db = await this.ensureInitialized();
+    const now = new Date().toISOString();
     const newMem: Memory = {
       ...memory,
       id: `mem-${uuidv4().slice(0, 8)}`,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      created_at: now,
+      updated_at: now
     };
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('memories').insert(newMem).select('*').single();
+      if (!error && data) return data as Memory;
+      console.warn('[Supabase] addMemory failed:', error?.message);
+    }
+    const db = await this.ensureInitialized();
     db.memories.push(newMem);
     await this.save();
     return newMem;
   }
 
   async updateMemory(memoryId: string, updates: Partial<Memory>): Promise<Memory | null> {
+    const updated_at = new Date().toISOString();
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('memories').update({ ...updates, updated_at }).eq('id', memoryId).select('*').maybeSingle();
+      if (!error) return (data as Memory) || null;
+      console.warn('[Supabase] updateMemory failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     const index = db.memories.findIndex(m => m.id === memoryId);
     if (index === -1) return null;
@@ -483,13 +340,19 @@ class Database {
     db.memories[index] = {
       ...db.memories[index],
       ...updates,
-      updated_at: new Date().toISOString()
+      updated_at
     };
     await this.save();
     return db.memories[index];
   }
 
   async deleteMemory(memoryId: string): Promise<boolean> {
+    const sb = getSupabase();
+    if (sb) {
+      const { error } = await sb.from('memories').delete().eq('id', memoryId);
+      if (!error) return true;
+      console.warn('[Supabase] deleteMemory failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     const prevLen = db.memories.length;
     db.memories = db.memories.filter(m => m.id !== memoryId);
@@ -499,23 +362,41 @@ class Database {
 
   // --- Users & Auth ---
   async getUserByEmail(email: string): Promise<User | undefined> {
-    const db = await this.ensureInitialized();
     const normalized = email.trim().toLowerCase();
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('users').select('*').ilike('email', normalized).maybeSingle();
+      if (!error) return (data as User) || undefined;
+      console.warn('[Supabase] getUserByEmail failed:', error?.message);
+    }
+    const db = await this.ensureInitialized();
     return db.users.find(u => u.email.toLowerCase() === normalized);
   }
 
   async getUserById(id: string): Promise<User | undefined> {
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('users').select('*').eq('id', id).maybeSingle();
+      if (!error) return (data as User) || undefined;
+      console.warn('[Supabase] getUserById failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     return db.users.find(u => u.id === id);
   }
 
   async createUser(user: Omit<User, 'id' | 'created_at'>): Promise<User> {
-    const db = await this.ensureInitialized();
     const newUser: User = {
       ...user,
       id: `user-${uuidv4()}`,
       created_at: new Date().toISOString()
     };
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('users').insert(newUser).select('*').single();
+      if (!error && data) return data as User;
+      console.warn('[Supabase] createUser failed:', error?.message);
+    }
+    const db = await this.ensureInitialized();
     db.users.push(newUser);
     await this.save();
     return newUser;
@@ -523,6 +404,28 @@ class Database {
 
   // --- Settings (Per-User Isolated) ---
   async getSettings(userId?: string): Promise<AppSettings> {
+    const sb = getSupabase();
+    if (sb && userId && userId !== 'user-default') {
+      const { data, error } = await sb.from('user_settings').select('*').eq('user_id', userId).maybeSingle();
+      if (!error && data) {
+        return {
+          apiKey: data.api_key || process.env.GEMINI_API_KEY || '',
+          apiProvider: (data.api_provider || 'gemini') as AppSettings['apiProvider'],
+          model: data.model || DEFAULT_SETTINGS.model,
+          soundEnabled: data.sound_enabled ?? true,
+          theme: (data.theme || 'dark') as AppSettings['theme'],
+          proactiveMessages: data.proactive_messages ?? true,
+          realisticDelays: data.realistic_delays ?? true
+        };
+      }
+      if (!error) {
+        return {
+          ...DEFAULT_SETTINGS,
+          apiKey: process.env.GEMINI_API_KEY || ''
+        };
+      }
+      console.warn('[Supabase] getSettings failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     const userScoped = userId && db.userSettings?.[userId] ? db.userSettings[userId] : db.settings;
     return {
@@ -533,6 +436,30 @@ class Database {
   }
 
   async updateSettings(settings: Partial<AppSettings>, userId?: string): Promise<AppSettings> {
+    const sb = getSupabase();
+    if (sb && userId && userId !== 'user-default') {
+      const current = await this.getSettings(userId);
+      const merged: AppSettings = { ...current, ...settings };
+      const row = {
+        user_id: userId,
+        api_key: settings.apiKey !== undefined ? settings.apiKey : (merged.apiKey === process.env.GEMINI_API_KEY ? '' : merged.apiKey),
+        api_provider: merged.apiProvider,
+        model: merged.model,
+        sound_enabled: merged.soundEnabled,
+        theme: merged.theme,
+        proactive_messages: merged.proactiveMessages,
+        realistic_delays: merged.realisticDelays,
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await sb.from('user_settings').upsert(row, { onConflict: 'user_id' });
+      if (!error) {
+        return {
+          ...merged,
+          apiKey: merged.apiKey || process.env.GEMINI_API_KEY || ''
+        };
+      }
+      console.warn('[Supabase] updateSettings failed:', error?.message);
+    }
     const db = await this.ensureInitialized();
     if (userId && userId !== 'user-default') {
       if (!db.userSettings) db.userSettings = {};
@@ -594,4 +521,3 @@ class Database {
 }
 
 export const db = new Database();
-

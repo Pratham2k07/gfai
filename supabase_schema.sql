@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS user_settings (
     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     api_key TEXT DEFAULT '',
     api_provider VARCHAR(30) DEFAULT 'gemini',
-    model VARCHAR(80) DEFAULT 'gemini-3.8-flash',
+    model VARCHAR(80) DEFAULT 'gemini-3.5-flash-lite',
     sound_enabled BOOLEAN DEFAULT TRUE,
     theme VARCHAR(10) DEFAULT 'dark',
     proactive_messages BOOLEAN DEFAULT TRUE,
