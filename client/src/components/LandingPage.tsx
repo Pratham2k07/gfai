@@ -699,39 +699,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   );
                 })()}
               </div>
-
-              {/* Iconic Tinder Action Buttons */}
-              <div className="mt-7 flex items-center justify-center gap-5">
-                <button
-                  type="button"
-                  onClick={() => handleSwipe('left')}
-                  className="w-14 h-14 rounded-full bg-[#120e16] border-2 border-rose-500/40 hover:border-rose-500 hover:bg-rose-500/15 text-rose-500 flex items-center justify-center shadow-lg transition-all hover:scale-110 active:scale-95"
-                  aria-label="Skip"
-                  title="Skip"
-                >
-                  <X className="w-7 h-7" strokeWidth={2.6} />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSwipe('up')}
-                  className="w-12 h-12 rounded-full bg-[#120e16] border-2 border-sky-400/40 hover:border-sky-400 hover:bg-sky-400/15 text-sky-400 flex items-center justify-center shadow-lg transition-all hover:scale-110 active:scale-95"
-                  aria-label="Super Like"
-                  title="Super Like"
-                >
-                  <Sparkles className="w-5 h-5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSwipe('right')}
-                  className="w-14 h-14 rounded-full bg-[#120e16] border-2 border-emerald-400/40 hover:border-emerald-400 hover:bg-emerald-400/15 text-emerald-400 flex items-center justify-center shadow-lg transition-all hover:scale-110 active:scale-95"
-                  aria-label="Like & Match"
-                  title="Like & Match"
-                >
-                  <Heart className="w-7 h-7 fill-emerald-400" />
-                </button>
-              </div>
             </div>
           </div>
         </div>
