@@ -160,28 +160,6 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           </div>
         )}
 
-        {/* Audio Phone Call */}
-        <button
-          onClick={onStartCall}
-          className={`p-2 rounded-full transition-all ${
-            theme === 'dark' ? 'hover:bg-[#262626] text-gray-300' : 'hover:bg-gray-100 text-gray-700'
-          }`}
-          title="Voice Call"
-        >
-          <Phone className="w-5 h-5" />
-        </button>
-
-        {/* Video Call */}
-        <button
-          onClick={onStartCall}
-          className={`p-2 rounded-full transition-all ${
-            theme === 'dark' ? 'hover:bg-[#262626] text-gray-300' : 'hover:bg-gray-100 text-gray-700'
-          }`}
-          title="Video Call"
-        >
-          <Video className="w-5 h-5" />
-        </button>
-
         {/* Info / Profile Details */}
         <button
           onClick={onOpenProfile}

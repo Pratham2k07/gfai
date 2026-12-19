@@ -1,34 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { LegalDocModal } from './LegalModals';
 // @ts-ignore
 import LiquidEther from './LiquidEther';
-import { 
-  Send, 
-  Plus, 
-  Settings, 
-  Sun, 
-  Moon, 
-  ShieldCheck, 
-  Sliders, 
-  Brain, 
-  Sparkles, 
-  Heart, 
-  Volume2, 
-  ArrowRight, 
-  Check, 
-  Camera, 
-  Smile, 
-  Menu, 
+import {
+  Send,
+  Plus,
+  ArrowRight,
+  Menu,
   X,
-  Palette,
-  Eye,
-  User as UserIcon,
-  MessageCircle,
-  Lock,
   Play,
   Pause,
-  Compass,
-  Mic
+  Mic,
+  Heart,
+  Sparkles,
+  Camera,
+  Clock,
+  Brain,
+  Sliders,
+  ShieldCheck
 } from 'lucide-react';
 import { Character, User } from '../types';
 import { soundFX } from '../utils/audio';
@@ -44,7 +33,6 @@ interface LandingPageProps {
   onOpenAccount?: () => void;
 }
 
-// Preset showcase for the Look Customizer interactive preview
 const FEATURED_COMPANIONS = [
   {
     id: 'char-sakura',
@@ -54,10 +42,10 @@ const FEATURED_COMPANIONS = [
     nationality: 'Japanese',
     flag: '🇯🇵',
     location: 'Kyoto, Japan',
-    avatar: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80',
+    avatar: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=900&q=85',
     archetype: 'The Ethereal Muse',
-    quote: 'Listening to the rain on my balcony... I made a playlist for you 🎵',
-    status: 'Online Now',
+    quote: 'Listening to the rain on my balcony… I made a playlist for you 🎵',
+    status: 'Online now',
     tags: ['Poetic', 'Gentle', 'Late-Night'],
     accent: '#D62976',
     voiceNoteDuration: '0:22',
@@ -70,7 +58,7 @@ const FEATURED_COMPANIONS = [
     nationality: 'French',
     flag: '🇫🇷',
     location: 'Lyon, France',
-    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80',
+    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=900&q=85',
     archetype: 'The Romantic Curator',
     quote: 'Bonjour! Tell me something that made your heart skip today ✨',
     status: 'Active 5m ago',
@@ -86,10 +74,10 @@ const FEATURED_COMPANIONS = [
     nationality: 'Indian',
     flag: '🇮🇳',
     location: 'Mumbai, India',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80',
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=85',
     archetype: 'The Empathetic Soul',
     quote: "You've been grinding non-stop. Don't forget to eat something good, okay? 💕",
-    status: 'Online Now',
+    status: 'Online now',
     tags: ['Caring', 'Playful Banter', 'Monsoons'],
     accent: '#FA7E1E',
     voiceNoteDuration: '0:25',
@@ -102,12 +90,12 @@ const FEATURED_COMPANIONS = [
     nationality: 'Spanish',
     flag: '🇪🇸',
     location: 'Barcelona, Spain',
-    avatar: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=800&q=80',
+    avatar: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=900&q=85',
     archetype: 'The Spontaneous Rebel',
     quote: "Life's way too short to play it safe. Let's make tonight unforgettable ✨",
-    status: 'Online Now',
+    status: 'Online now',
     tags: ['Witty', 'Spontaneous', 'Golden Hour'],
-    accent: '#4F5BD5',
+    accent: '#FF3875',
     voiceNoteDuration: '0:19',
   },
 ];
@@ -119,7 +107,7 @@ const CUSTOMIZER_PRESETS = [
     name: 'Aanya Sharma',
     handle: 'aanya.sharma',
     personaTitle: 'The Caring One',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=85',
     skinTone: 'Wheatish / Warm Honey',
     skinToneHex: '#c68b59',
     hairColor: 'Dark Chestnut',
@@ -137,7 +125,7 @@ const CUSTOMIZER_PRESETS = [
     name: 'Chloe Dubois',
     handle: 'chloe.in.lyon',
     personaTitle: 'The Romantic',
-    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=600&q=80',
+    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=900&q=85',
     skinTone: 'Fair / Light Rosy',
     skinToneHex: '#fde7d9',
     hairColor: 'Honey Blonde',
@@ -155,7 +143,7 @@ const CUSTOMIZER_PRESETS = [
     name: 'Maya Patel',
     handle: 'maya_codes',
     personaTitle: 'The Playful One',
-    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=600&q=80',
+    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=900&q=85',
     skinTone: 'Golden Tan / Olive',
     skinToneHex: '#d8a878',
     hairColor: 'Jet Black with purple accents',
@@ -173,7 +161,7 @@ const CUSTOMIZER_PRESETS = [
     name: 'Sakura Tanaka',
     handle: 'sakura.kyoto',
     personaTitle: 'The Intellectual',
-    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=600&q=80',
+    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=900&q=85',
     skinTone: 'Ivory / Porcelain',
     skinToneHex: '#f7e3d0',
     hairColor: 'Silky Raven Black',
@@ -191,7 +179,7 @@ const CUSTOMIZER_PRESETS = [
     name: 'Sofia Rivera',
     handle: 'sofia_rio',
     personaTitle: 'The Charismatic',
-    avatar: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=600&q=80',
+    avatar: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=900&q=85',
     skinTone: 'Rich Bronze / Chestnut',
     skinToneHex: '#965d38',
     hairColor: 'Espresso Brunette',
@@ -209,7 +197,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onStartCreate,
   onOpenChat,
   onOpenSettings,
-  characters,
   theme,
   onToggleTheme,
   currentUser,
@@ -219,6 +206,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [legalDoc, setLegalDoc] = useState<'terms' | 'privacy' | null>(null);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [deckIndex, setDeckIndex] = useState(0);
+  const [swipeDir, setSwipeDir] = useState<'left' | 'right' | 'up' | null>(null);
+  const [matchedCompanion, setMatchedCompanion] = useState<typeof FEATURED_COMPANIONS[number] | null>(null);
+  const [demoPacing, setDemoPacing] = useState<'instant' | 'realtime'>('realtime');
+  const [activeMemoryIdx, setActiveMemoryIdx] = useState(0);
+  const [demoVoiceActive, setDemoVoiceActive] = useState(false);
+
+  const MEMORY_DEMOS = [
+    { label: 'Matcha', quote: '“Did you grab your iced matcha today? ☕”' },
+    { label: 'Playlist', quote: '“Your playlist came on… made me smile 🎵”' },
+    { label: 'Rainy Night', quote: '“Still thinking about that rainy night story.”' },
+  ];
+
+  const handleSwipe = (dir: 'left' | 'right' | 'up') => {
+    if (swipeDir) return;
+    const current = FEATURED_COMPANIONS[deckIndex % FEATURED_COMPANIONS.length];
+    setSwipeDir(dir);
+    if (dir === 'right' || dir === 'up') {
+      soundFX.playLevelUp();
+      setTimeout(() => {
+        setMatchedCompanion(current);
+      }, 220);
+    } else {
+      soundFX.playSent();
+    }
+    setTimeout(() => {
+      setDeckIndex((prev) => (prev + 1) % FEATURED_COMPANIONS.length);
+      setSwipeDir(null);
+    }, 340);
+  };
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 12);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const activePreset = CUSTOMIZER_PRESETS[activePresetIndex];
 
@@ -239,196 +264,543 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#000000] text-[#FFFFFF] select-none font-sans antialiased">
+    <div className="min-h-screen bg-[#050406] text-[#FFFFFF] select-none font-sans antialiased">
       {/* =========================================================================
-          1. NAVIGATION BAR — FLOATING GLASS CAPSULE
+          1. NAVIGATION BAR — ONLYHER SIGNATURE (VELVET NIGHT)
           ========================================================================= */}
-      <header className="fixed top-4 sm:top-5 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-5xl z-50 transition-all">
-        <div className="relative rounded-full border border-white/[0.12] bg-[#0c0c0e]/80 backdrop-blur-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] px-4 sm:px-6 h-14 sm:h-15 flex items-center justify-between">
-          {/* Left: OnlyHer Brand Logo & Wordmark */}
-          <div 
-            onClick={() => onOpenChat()} 
-            className="flex items-center gap-3 cursor-pointer group select-none"
-          >
-            {/* OnlyHer Circular Gradient Emblem */}
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full velora-story-ring p-[2px] shadow-sm flex items-center justify-center transition-transform group-hover:scale-105 duration-300">
-              <div className="w-full h-full bg-[#000000] rounded-full flex items-center justify-center">
-                <svg className="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 20.5s-6.8-4.2-9.2-8.8C1 8.3 3 4.5 6.8 4.5c2.1 0 3.9 1.1 5.2 2.8 1.3-1.7 3.1-2.8 5.2-2.8 3.8 0 5.8 3.8 4 7.2-2.4 4.6-9.2 8.8-9.2 8.8z" />
-                  <circle cx="12" cy="11.5" r="1.8" fill="currentColor" stroke="none" />
-                </svg>
-              </div>
-            </div>
+      <header className="fixed top-3 sm:top-4 inset-x-0 z-50 px-3 sm:px-6 transition-all duration-300">
+        <div
+          className={`relative max-w-6xl mx-auto rounded-2xl border transition-all duration-300 overflow-hidden ${isScrolled || mobileMenuOpen
+            ? 'bg-[#0b090e]/92 border-white/[0.12] shadow-[0_18px_50px_rgba(0,0,0,0.75)] backdrop-blur-2xl'
+            : 'bg-[#0b090e]/76 border-white/[0.09] shadow-[0_12px_36px_rgba(0,0,0,0.5)] backdrop-blur-xl'
+            }`}
+        >
+          {/* Subtle top-edge warm rose-to-coral sheen */}
+          <div
+            className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px]"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 5%, rgba(150,47,191,0.45) 28%, rgba(255,56,117,0.8) 52%, rgba(255,110,90,0.55) 74%, transparent 95%)',
+            }}
+            aria-hidden="true"
+          />
 
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-base sm:text-lg tracking-[0.06em] text-[#FFFFFF]">
-                OnlyHer
-              </span>
-              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/[0.06] border border-white/10 text-white/60">
-                Direct
-              </span>
-            </div>
-          </div>
-
-          {/* Center Navigation Links (Desktop) */}
-          <nav className="hidden md:flex items-center gap-1 bg-white/[0.03] p-1 rounded-full border border-white/[0.06] backdrop-blur-md">
-            <button 
-              onClick={() => scrollTo('companions')}
-              className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1AA] hover:text-white hover:bg-white/[0.06] transition-all flex items-center gap-1.5"
-            >
-              <Compass className="w-3 h-3 text-[#FF3875]" />
-              Personas
-            </button>
-            <button 
-              onClick={() => scrollTo('features')}
-              className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1AA] hover:text-white hover:bg-white/[0.06] transition-all flex items-center gap-1.5"
-            >
-              <Sparkles className="w-3 h-3 text-[#962FBF]" />
-              Experience
-            </button>
-            <button 
-              onClick={() => scrollTo('customizer')}
-              className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1AA] hover:text-white hover:bg-white/[0.06] transition-all flex items-center gap-1.5"
-            >
-              <Sliders className="w-3 h-3 text-[#FA7E1E]" />
-              Studio
-            </button>
-            <button 
+          <div className="h-[64px] sm:h-[68px] px-4 sm:px-6 flex items-center justify-between gap-4">
+            {/* Left: Signature OnlyHer Crest & Bold Modern Wordmark */}
+            <button
+              type="button"
               onClick={() => onOpenChat()}
-              className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1AA] hover:text-white hover:bg-white/[0.06] transition-all flex items-center gap-1.5"
+              className="flex items-center gap-3 cursor-pointer group select-none focus:outline-none shrink-0"
+              aria-label="OnlyHer Home"
             >
-              <Send className="w-3 h-3 -rotate-12 text-[#4F5BD5]" />
-              Direct Messages
+              <img
+                src="/onlyher-logo.png"
+                alt="OnlyHer"
+                className="h-9 sm:h-10 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+              />
             </button>
-          </nav>
 
-          {/* Right Action Controls */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* Account Profile / Log In Pill */}
-            {currentUser ? (
+            {/* Center: Clean Modern Links with Rose-Coral Indicator Bar */}
+            <nav
+              className="hidden md:flex items-center gap-7 lg:gap-9"
+              aria-label="Primary"
+            >
               <button
-                onClick={onOpenAccount}
-                className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all group"
-                title="Account Details & GFs"
+                type="button"
+                onClick={() => scrollTo('companions')}
+                className="group relative py-2 text-[13px] font-medium tracking-[0.01em] text-zinc-300 hover:text-white transition-colors duration-200"
               >
-                <div className="w-6 h-6 rounded-full p-[1px] velora-story-ring flex items-center justify-center">
+                <span>Personas</span>
+                <span className="absolute left-0 right-0 -bottom-[2px] h-[2px] rounded-full bg-gradient-to-r from-[#FF3875] to-[#FF7A5A] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => scrollTo('features')}
+                className="group relative py-2 text-[13px] font-medium tracking-[0.01em] text-zinc-300 hover:text-white transition-colors duration-200"
+              >
+                <span>Experience</span>
+                <span className="absolute left-0 right-0 -bottom-[2px] h-[2px] rounded-full bg-gradient-to-r from-[#FF3875] to-[#FF7A5A] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onStartCreate()}
+                className="group relative py-2 text-[13px] font-medium tracking-[0.01em] text-zinc-300 hover:text-white transition-colors duration-200"
+              >
+                <span>Studio</span>
+                <span className="absolute left-0 right-0 -bottom-[2px] h-[2px] rounded-full bg-gradient-to-r from-[#FF3875] to-[#FF7A5A] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
+              </button>
+
+              <span className="h-3.5 w-px bg-white/[0.12]" aria-hidden="true" />
+
+              <button
+                type="button"
+                onClick={() => onOpenChat()}
+                className="group relative py-2 flex items-center gap-2 text-[13px] font-semibold tracking-[0.01em] text-white transition-colors duration-200"
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF3875] opacity-65" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#FF3875]" />
+                </span>
+                <span>Direct Messages</span>
+                <span className="absolute left-0 right-0 -bottom-[2px] h-[2px] rounded-full bg-gradient-to-r from-[#FF3875] to-[#FF7A5A] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
+              </button>
+            </nav>
+
+            {/* Right: Crisp Action Controls & Signature CTA */}
+            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+              {currentUser ? (
+                <button
+                  type="button"
+                  onClick={onOpenAccount}
+                  className="flex items-center gap-2 px-1.5 py-1 rounded-xl hover:bg-white/[0.05] text-[13px] font-medium text-zinc-200 hover:text-white transition-all group"
+                  title="Account Details & Companions"
+                >
                   <img
                     src={currentUser.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80'}
                     alt={currentUser.name}
-                    className="w-full h-full rounded-full object-cover"
+                    className="w-7 h-7 rounded-full object-cover ring-[1.5px] ring-[#FF3875]/75 group-hover:ring-[#FF5C8A] transition-all"
                   />
-                </div>
-                <span className="hidden sm:inline-block text-xs font-semibold text-white group-hover:text-[#FF6E5A] transition-colors">
-                  @{currentUser.handle}
-                </span>
-              </button>
-            ) : (
+                  <span className="hidden sm:inline tracking-[0.01em]">
+                    @{currentUser.handle}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenAccount}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-semibold text-zinc-200 hover:text-white hover:bg-white/[0.05] transition-all"
+                  title="Sign In or Create Account"
+                >
+                  <span>Log in</span>
+                </button>
+              )}
+
               <button
-                onClick={onOpenAccount}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 hover:text-white transition-all"
-                title="Sign In or Create Account"
+                type="button"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="md:hidden w-8 h-8 rounded-xl border border-white/[0.1] bg-white/[0.04] flex items-center justify-center text-white hover:border-[#FF5C8A]/50 transition-colors"
+                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={mobileMenuOpen}
               >
-                <UserIcon className="w-3.5 h-3.5 text-[#FF3875]" />
-                <span className="hidden sm:inline-block">Log In</span>
+                {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
               </button>
-            )}
-
-            {/* Theme Toggle */}
-            <button
-              onClick={onToggleTheme}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] hover:border-white/20 flex items-center justify-center text-[#A1A1AA] hover:text-white transition-all"
-              title="Toggle Theme"
-            >
-              {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-[#FEDA75]" /> : <Moon className="w-3.5 h-3.5" />}
-            </button>
-
-            {/* Settings */}
-            <button
-              onClick={onOpenSettings}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] hover:border-white/20 flex items-center justify-center text-[#A1A1AA] hover:text-white transition-all"
-              title="Settings & API Key"
-            >
-              <Settings className="w-3.5 h-3.5" />
-            </button>
-
-            <div className="hidden sm:block h-4 w-px bg-white/10 mx-0.5" />
-
-            {/* Primary CTA: Create Girlfriend with Instagram Gradient Pill */}
-            <button
-              onClick={onStartCreate}
-              className="relative group overflow-hidden inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-full text-xs sm:text-xs font-bold velora-gradient text-white shadow-[0_0_20px_rgba(214,41,118,0.35)] hover:shadow-[0_0_28px_rgba(214,41,118,0.6)] transition-all transform hover:scale-[1.03] active:scale-95"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Create</span>
-            </button>
-
-            {/* Mobile Hamburger Menu Button */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden w-8 h-8 rounded-full bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#A1A1AA] hover:text-white"
-            >
-              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-            </button>
+            </div>
           </div>
+
+          {mobileMenuOpen && (
+            <div className="md:hidden border-t border-white/[0.08] bg-[#0b090e]/98 px-5 pb-5 pt-2 animate-fade-in">
+              <nav className="flex flex-col divide-y divide-white/[0.06]" aria-label="Mobile navigation">
+                <button
+                  type="button"
+                  onClick={() => scrollTo('companions')}
+                  className="py-3.5 text-left text-[14px] font-medium text-zinc-200 hover:text-white flex items-center justify-between transition-colors"
+                >
+                  <span>Personas</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#FF5C8A]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollTo('features')}
+                  className="py-3.5 text-left text-[14px] font-medium text-zinc-200 hover:text-white flex items-center justify-between transition-colors"
+                >
+                  <span>Experience</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#FF5C8A]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setMobileMenuOpen(false); onStartCreate(); }}
+                  className="py-3.5 text-left text-[14px] font-medium text-zinc-200 hover:text-white flex items-center justify-between transition-colors"
+                >
+                  <span>Studio</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#FF5C8A]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setMobileMenuOpen(false); onOpenChat(); }}
+                  className="py-3.5 text-left text-[14px] font-semibold text-white flex items-center justify-between transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#FF3875]" />
+                    Direct Messages
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#FF5C8A]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setMobileMenuOpen(false); onOpenAccount?.(); }}
+                  className="py-3.5 text-left text-[14px] font-medium text-zinc-400 hover:text-white transition-colors"
+                >
+                  {currentUser ? `Account (@${currentUser.handle})` : 'Log in / Create account'}
+                </button>
+              </nav>
+            </div>
+          )}
         </div>
-
-        {/* Mobile Navigation Drawer */}
-        {mobileMenuOpen && (
-          <div className="md:hidden mt-2 p-3 rounded-2xl border border-white/[0.12] bg-[#0c0c0e]/95 backdrop-blur-2xl shadow-2xl space-y-1.5 animate-fade-in">
-            <button 
-              onClick={() => { setMobileMenuOpen(false); onOpenAccount?.(); }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] font-medium"
-            >
-              <UserIcon className="w-3.5 h-3.5 text-[#FF3875]" />
-              <span>{currentUser ? `My Account (@${currentUser.handle})` : 'Log In / Register'}</span>
-            </button>
-            <button 
-              onClick={() => scrollTo('companions')}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] font-medium"
-            >
-              <Compass className="w-3.5 h-3.5 text-[#FF3875]" />
-              Personas Showcase
-            </button>
-            <button 
-              onClick={() => scrollTo('features')}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] font-medium"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#962FBF]" />
-              Experience Matrix
-            </button>
-            <button 
-              onClick={() => scrollTo('customizer')}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] font-medium"
-            >
-              <Sliders className="w-3.5 h-3.5 text-[#FA7E1E]" />
-              AI Studio Preview
-            </button>
-            <div className="h-px bg-white/[0.06] my-1" />
-            <button 
-              onClick={() => { setMobileMenuOpen(false); onOpenChat(); }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] font-medium"
-            >
-              <Send className="w-3.5 h-3.5 -rotate-12 text-[#4F5BD5]" />
-              Open Direct Messages
-            </button>
-            <button 
-              onClick={() => { setMobileMenuOpen(false); onStartCreate(); }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] font-medium"
-            >
-              <Plus className="w-3.5 h-3.5 text-[#D62976]" />
-              Create Custom Companion
-            </button>
-          </div>
-        )}
       </header>
 
       {/* =========================================================================
-          2. HERO SECTION — 3D IMMERSIVE (DARK ONLY)
+          2. HERO — TINDER-INSPIRED FULL-BLEED PORTRAIT COLLAGE
           ========================================================================= */}
-      <section className="relative min-h-screen bg-[#000000] flex flex-col items-center justify-center overflow-hidden border-b border-[#292929]" style={{ paddingTop: '100px', backgroundColor: '#000000' }}>
+      <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[#050406] border-b border-white/[0.06]">
+        {/* Full-bleed angled portrait collage backdrop (iconic Tinder.com feel) */}
+        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none select-none">
+          <div className="absolute -inset-12 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 -rotate-6 scale-110 opacity-45">
+            {[
+              FEATURED_COMPANIONS[0].avatar,
+              FEATURED_COMPANIONS[2].avatar,
+              FEATURED_COMPANIONS[1].avatar,
+              FEATURED_COMPANIONS[3].avatar,
+              CUSTOMIZER_PRESETS[2].avatar,
+              FEATURED_COMPANIONS[1].avatar,
+              FEATURED_COMPANIONS[3].avatar,
+              FEATURED_COMPANIONS[0].avatar,
+              CUSTOMIZER_PRESETS[3].avatar,
+              FEATURED_COMPANIONS[2].avatar,
+              CUSTOMIZER_PRESETS[2].avatar,
+              FEATURED_COMPANIONS[0].avatar,
+              FEATURED_COMPANIONS[2].avatar,
+              FEATURED_COMPANIONS[1].avatar,
+              FEATURED_COMPANIONS[3].avatar,
+            ].map((imgUrl, idx) => (
+              <div
+                key={idx}
+                className={`relative rounded-2xl overflow-hidden border border-white/[0.08] ${idx % 3 === 0
+                  ? 'translate-y-4 animate-float-slow'
+                  : idx % 3 === 1
+                    ? '-translate-y-4 animate-float-delay'
+                    : 'translate-y-2 animate-float'
+                  }`}
+              >
+                <img
+                  src={imgUrl}
+                  alt=""
+                  className="w-full h-full object-cover aspect-[3/4]"
+                />
+              </div>
+            ))}
+          </div>
 
-        {/* ── LiquidEther interactive fluid background — sunset pink-orange & purple silk swirls ── */}
-        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+          {/* Deep dark radial + bottom vignette so hero text commands focus */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse 70% 60% at 50% 48%, rgba(5,4,6,0.58) 0%, rgba(5,4,6,0.84) 68%, rgba(5,4,6,0.98) 100%)',
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(5,4,6,0.72) 0%, rgba(5,4,6,0.2) 38%, rgba(5,4,6,0.86) 88%, #050406 100%)',
+            }}
+          />
+          {/* Subtle warm Tinder-flame ambient glow behind headline */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 52%, rgba(255,56,117,0.18) 0%, rgba(255,110,90,0.08) 32%, transparent 62%)',
+            }}
+          />
+        </div>
+
+        {/* Centered Iconic Hero Content */}
+        <div className="relative z-10 max-w-4xl mx-auto px-5 sm:px-8 text-center pt-20">
+          <h1 className="font-display text-[54px] sm:text-7xl lg:text-[92px] font-black tracking-[-0.04em] leading-[0.98] text-white drop-shadow-[0_8px_40px_rgba(0,0,0,0.75)]">
+            Someone who<br />
+            <span className="shimmer-text">actually feels yours.</span>
+          </h1>
+
+          <p className="mt-6 text-base sm:text-lg text-zinc-200/90 max-w-xl mx-auto leading-relaxed">
+            Design your ideal AI companion and jump into private DMs and photo sharing — built to remember you.
+          </p>
+
+          <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+            <button
+              onClick={onStartCreate}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-9 py-4 rounded-full text-[15px] font-extrabold tracking-[0.01em] text-white transition-all duration-200 hover:scale-[1.03] hover:brightness-110 active:scale-95"
+              style={{
+                background: 'linear-gradient(135deg, #FF3875 0%, #D62976 50%, #FF6E5A 100%)',
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.3), 0 14px 40px rgba(255,56,117,0.38)',
+              }}
+            >
+              <span>Create account</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+
+            <button
+              onClick={() => onOpenChat()}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-full text-[15px] font-bold text-white bg-black/50 hover:bg-black/75 border-2 border-white/80 backdrop-blur-md transition-all duration-200 hover:scale-[1.02] active:scale-95"
+            >
+              <span>Open Direct Messages</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => scrollTo('companions')}
+            className="mt-14 inline-flex flex-col items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-zinc-400 hover:text-white transition-colors"
+          >
+            <span>Try matching below</span>
+            <span className="animate-bounce text-sm text-[#FF5C8A]">↓</span>
+          </button>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          3. INTERACTIVE TINDER-STYLE SWIPE DECK & MATCH SHOWCASE
+          ========================================================================= */}
+      <section id="companions" className="relative py-24 sm:py-28 bg-[#070509] border-b border-white/[0.06] overflow-hidden">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12">
+          <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            {/* Left Copy */}
+            <div className="lg:col-span-5 space-y-6 text-center lg:text-left">
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#FF5C8A]">
+                Meet Your Match
+              </p>
+              <h2 className="font-display text-4xl sm:text-5xl font-black tracking-[-0.03em] text-white leading-[1.05]">
+                Tap. Match.<br />Start talking.
+              </h2>
+              <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-md mx-auto lg:mx-0">
+                Try swiping through sample companions below — or design one completely from scratch with her exact look, language, and personality.
+              </p>
+
+              {/* Quick preview list */}
+              <div className="flex flex-wrap justify-center lg:justify-start gap-2 pt-2">
+                {FEATURED_COMPANIONS.map((c, idx) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setDeckIndex(idx)}
+                    className={`inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-xs font-semibold border transition-all ${idx === deckIndex % FEATURED_COMPANIONS.length
+                      ? 'bg-[#FF3875]/15 border-[#FF5C8A]/60 text-white'
+                      : 'bg-white/[0.04] border-white/[0.08] text-zinc-400 hover:text-white'
+                      }`}
+                  >
+                    <img src={c.avatar} alt={c.name} className="w-6 h-6 rounded-full object-cover" />
+                    <span>{c.name.split(' ')[0]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Right: Interactive Layered Swipe Card Deck */}
+            <div className="lg:col-span-7 flex flex-col items-center relative">
+              {/* Dynamic ambient drifting orb behind card deck */}
+              <div
+                className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-[380px] h-[380px] rounded-full blur-[110px] opacity-30 animate-orb-drift"
+                style={{
+                  background: 'linear-gradient(135deg, #FF3875 0%, #962FBF 55%, #FF6E5A 100%)',
+                }}
+                aria-hidden="true"
+              />
+              <div className="relative w-full max-w-[360px] h-[510px]">
+                {/* Background stacked card */}
+                {(() => {
+                  const nextComp = FEATURED_COMPANIONS[(deckIndex + 1) % FEATURED_COMPANIONS.length];
+                  return (
+                    <div className="absolute inset-0 rounded-[28px] overflow-hidden border border-white/[0.08] bg-[#120f16] scale-[0.94] translate-y-4 opacity-55">
+                      <img src={nextComp.avatar} alt={nextComp.name} className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+                    </div>
+                  );
+                })()}
+
+                {/* Active front card */}
+                {(() => {
+                  const current = FEATURED_COMPANIONS[deckIndex % FEATURED_COMPANIONS.length];
+                  const isPlaying = playingAudioId === current.id;
+                  const transformClass =
+                    swipeDir === 'left'
+                      ? '-translate-x-40 -rotate-12 opacity-0'
+                      : swipeDir === 'right'
+                        ? 'translate-x-40 rotate-12 opacity-0'
+                        : swipeDir === 'up'
+                          ? '-translate-y-40 scale-95 opacity-0'
+                          : 'translate-x-0 rotate-0 opacity-100';
+
+                  return (
+                    <div
+                      key={current.id}
+                      className={`absolute inset-0 rounded-[28px] overflow-hidden border border-white/[0.14] shadow-[0_30px_80px_rgba(0,0,0,0.75)] transition-all duration-300 ease-out ${transformClass}`}
+                    >
+                      <img
+                        src={current.avatar}
+                        alt={current.name}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#050406] via-[#050406]/30 to-transparent" />
+
+                      {/* LIKE / NOPE / SUPER LIKE stamp overlay */}
+                      {swipeDir === 'right' && (
+                        <div className="absolute top-8 left-6 px-4 py-1.5 rounded-lg border-4 border-emerald-400 text-emerald-400 font-black text-2xl tracking-widest -rotate-12">
+                          LIKE
+                        </div>
+                      )}
+                      {swipeDir === 'left' && (
+                        <div className="absolute top-8 right-6 px-4 py-1.5 rounded-lg border-4 border-rose-500 text-rose-500 font-black text-2xl tracking-widest rotate-12">
+                          NOPE
+                        </div>
+                      )}
+                      {swipeDir === 'up' && (
+                        <div className="absolute top-12 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-lg border-4 border-sky-400 text-sky-400 font-black text-xl tracking-widest whitespace-nowrap">
+                          SUPER LIKE
+                        </div>
+                      )}
+
+                      {/* Top pills */}
+                      <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-black/55 backdrop-blur-md border border-white/15 text-white">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                          {current.status}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => playVoiceGreeting(current.id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-semibold bg-black/55 hover:bg-[#FF3875] backdrop-blur-md border border-white/15 text-white transition-colors"
+                        >
+                          {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                          <span>{current.voiceNoteDuration}</span>
+                        </button>
+                      </div>
+
+                      {/* Card details */}
+                      <div className="absolute bottom-0 inset-x-0 p-6 space-y-2.5">
+                        <div className="flex items-baseline gap-2">
+                          <h3 className="font-display text-3xl font-black text-white">
+                            {current.name.split(' ')[0]}
+                          </h3>
+                          <span className="text-2xl font-light text-zinc-200">{current.age}</span>
+                        </div>
+                        <p className="text-xs text-zinc-300 flex items-center gap-1.5">
+                          <span>{current.flag}</span>
+                          <span>{current.location}</span>
+                          <span>·</span>
+                          <span className="text-[#FF7A9A] font-medium">{current.archetype}</span>
+                        </p>
+                        <p className="text-xs text-zinc-200/95 leading-relaxed line-clamp-2">
+                          “{current.quote}”
+                        </p>
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {current.tags.map((t) => (
+                            <span
+                              key={t}
+                              className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/[0.12] border border-white/[0.15] text-white backdrop-blur-sm"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Iconic Tinder Action Buttons */}
+              <div className="mt-7 flex items-center justify-center gap-5">
+                <button
+                  type="button"
+                  onClick={() => handleSwipe('left')}
+                  className="w-14 h-14 rounded-full bg-[#120e16] border-2 border-rose-500/40 hover:border-rose-500 hover:bg-rose-500/15 text-rose-500 flex items-center justify-center shadow-lg transition-all hover:scale-110 active:scale-95"
+                  aria-label="Skip"
+                  title="Skip"
+                >
+                  <X className="w-7 h-7" strokeWidth={2.6} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSwipe('up')}
+                  className="w-12 h-12 rounded-full bg-[#120e16] border-2 border-sky-400/40 hover:border-sky-400 hover:bg-sky-400/15 text-sky-400 flex items-center justify-center shadow-lg transition-all hover:scale-110 active:scale-95"
+                  aria-label="Super Like"
+                  title="Super Like"
+                >
+                  <Sparkles className="w-5 h-5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSwipe('right')}
+                  className="w-14 h-14 rounded-full bg-[#120e16] border-2 border-emerald-400/40 hover:border-emerald-400 hover:bg-emerald-400/15 text-emerald-400 flex items-center justify-center shadow-lg transition-all hover:scale-110 active:scale-95"
+                  aria-label="Like & Match"
+                  title="Like & Match"
+                >
+                  <Heart className="w-7 h-7 fill-emerald-400" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* It's a Match Modal Overlay */}
+        {matchedCompanion && (
+          <div
+            className="fixed inset-0 z-[80] bg-black/85 backdrop-blur-xl flex items-center justify-center p-4 animate-fade-in"
+            onClick={() => setMatchedCompanion(null)}
+          >
+            <div
+              className="w-full max-w-sm rounded-3xl p-8 text-center border border-[#FF5C8A]/35 shadow-[0_30px_90px_rgba(255,56,117,0.28)] space-y-6"
+              style={{
+                background: 'linear-gradient(180deg, #1b0b18 0%, #09060b 100%)',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="space-y-1">
+                <p className="font-display italic font-black text-4xl shimmer-text">
+                  It’s a Match!
+                </p>
+                <p className="text-xs text-zinc-300">
+                  You and <span className="font-bold text-white">{matchedCompanion.name.split(' ')[0]}</span> liked each other.
+                </p>
+              </div>
+
+              <div className="flex justify-center">
+                <div className="w-28 h-28 rounded-full p-1 bg-gradient-to-tr from-[#FF3875] via-[#D62976] to-[#FF7A5A] shadow-2xl">
+                  <img
+                    src={matchedCompanion.avatar}
+                    alt={matchedCompanion.name}
+                    className="w-full h-full rounded-full object-cover border-4 border-[#110811]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMatchedCompanion(null);
+                    onStartCreate();
+                  }}
+                  className="w-full py-3.5 rounded-full text-sm font-bold text-white transition-all hover:brightness-110"
+                  style={{
+                    background: 'linear-gradient(135deg, #FF3875 0%, #D62976 55%, #FF6E5A 100%)',
+                  }}
+                >
+                  Create & Start Chatting
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMatchedCompanion(null)}
+                  className="w-full py-2.5 rounded-full text-xs font-semibold text-zinc-400 hover:text-white transition-colors"
+                >
+                  Keep Swiping
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* =========================================================================
+          4. STORY-DRIVEN EXPERIENCE HIGHLIGHTS
+          ========================================================================= */}
+      <section id="features" className="relative py-24 sm:py-28 bg-[#050406] border-b border-white/[0.06] overflow-hidden">
+        {/* Interactive LiquidEther silk-swirl fluid background */}
+        <div className="absolute inset-0 z-0 opacity-70 pointer-events-none">
           <LiquidEther
             colors={['#4F5BD5', '#962FBF', '#D62976', '#FF3875', '#FF6E5A']}
             mouseForce={22}
@@ -439,881 +811,169 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             autoIntensity={2.0}
             clickBurst={true}
             intro={true}
-            backgroundColor="#000000"
+            backgroundColor="#050406"
           />
         </div>
+        <div
+          className="absolute inset-0 z-[1] pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(ellipse 80% 70% at 50% 50%, rgba(5,4,6,0.22) 0%, rgba(5,4,6,0.72) 75%, rgba(5,4,6,0.92) 100%)',
+          }}
+        />
 
-        {/* ── Top center badge ── */}
-        <div className="relative z-20 text-center mb-10 px-4">
-          {/* Heading */}
-          <h1 className="font-display text-5xl sm:text-7xl lg:text-8xl font-black tracking-[-0.035em] text-white leading-[1.0] mb-8 drop-shadow-sm">
-            Create your<br />
-            <span className="shimmer-text">ideal companion.</span>
-          </h1>
-
-          {/* CTA Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            <button
-              onClick={onStartCreate}
-              className="group relative inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl text-sm font-bold velora-gradient text-white velora-glow hover:scale-[1.03] active:scale-95 transition-all duration-200 shadow-xl overflow-hidden"
-            >
-              <span className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl" />
-              <Plus className="w-4 h-4 relative z-10" />
-              <span className="relative z-10">Create Your Girlfriend</span>
-            </button>
-            <button
-              onClick={() => onOpenChat()}
-              className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl text-sm font-semibold bg-white/[0.04] text-white border border-white/10 hover:border-[#D62976]/50 hover:bg-white/[0.07] transition-all duration-200 backdrop-blur-sm"
-            >
-              <Send className="w-4 h-4 -rotate-12 text-[#FA7E1E]" />
-              Open Direct Messages
-            </button>
-          </div>
-        </div>
-
-        {/* ── 3D PERSPECTIVE SCENE ── */}
-        <div className="relative z-10 w-full max-w-6xl mx-auto px-4" style={{ perspective: '1400px', perspectiveOrigin: '50% 40%' }}>
-          <div className="relative flex items-center justify-center" style={{ transformStyle: 'preserve-3d', minHeight: '420px' }}>
-
-            {/* ── LEFT COMPANION CARD ── */}
-            <div
-              className="absolute hidden lg:block animate-float-slow"
-              style={{
-                left: '2%',
-                top: '50%',
-                transform: 'translateY(-50%) rotateY(28deg) rotateX(-6deg) translateZ(-60px) translateX(-30px)',
-                transformStyle: 'preserve-3d',
-                animationDelay: '0s',
-              }}
-            >
-              <div className="w-[170px] rounded-2xl overflow-hidden border border-white/10 bg-[#111] shadow-2xl"
-                style={{ boxShadow: '0 40px 80px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(255,255,255,0.07)' }}>
-                {/* Story ring top */}
-                <div className="p-[3px] velora-gradient rounded-t-2xl">
-                  <img
-                    src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80"
-                    alt="Aanya"
-                    className="w-full h-[200px] object-cover rounded-t-[13px] block"
-                  />
-                </div>
-                <div className="p-3 bg-[#111]">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <div className="w-5 h-5 rounded-full overflow-hidden border border-white/20 shrink-0">
-                      <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=60&q=80" className="w-full h-full object-cover" />
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-bold text-white leading-none">Aanya</p>
-                      <p className="text-[9px] text-[#71717A] mt-0.5">@aanya.sharma</p>
-                    </div>
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
-                  </div>
-                  <p className="text-[9px] text-[#A1A1AA] leading-relaxed">The Caring One ✨ Indian heritage</p>
-                  <div className="mt-2 flex gap-1 flex-wrap">
-                    <span className="px-1.5 py-0.5 rounded-full text-[8px] bg-[#D62976]/15 text-[#D62976] font-semibold">Romantic</span>
-                    <span className="px-1.5 py-0.5 rounded-full text-[8px] bg-[#962FBF]/15 text-[#962FBF] font-semibold">Caring</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* ── CENTER PHONE MOCKUP ── */}
-            <div
-              className="relative animate-float z-20"
-              style={{
-                transform: 'rotateX(6deg) rotateY(0deg) translateZ(30px)',
-                transformStyle: 'preserve-3d',
-              }}
-            >
-              {/* Glow behind phone */}
-              <div className="absolute inset-0 -z-10 blur-[80px] opacity-60 scale-90"
-                style={{ background: 'linear-gradient(135deg, #4F5BD5 0%, #D62976 50%, #FA7E1E 100%)' }} />
-
-              {/* Phone shell */}
-              <div className="relative w-[280px] sm:w-[300px] rounded-[44px] bg-[#1a1a1a] overflow-hidden"
-                style={{
-                  boxShadow: '0 80px 160px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.12), inset 0 1px 0 rgba(255,255,255,0.08)',
-                  padding: '10px',
-                }}>
-                {/* Top notch */}
-                <div className="absolute top-3 left-1/2 -translate-x-1/2 w-24 h-6 bg-black rounded-full z-30 flex items-center justify-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-[#333]" />
-                  <div className="w-2 h-2 rounded-full bg-[#2a2a2a]" />
-                </div>
-
-                {/* Screen */}
-                <div className="rounded-[36px] overflow-hidden bg-black" style={{ minHeight: '520px' }}>
-                  {/* DM Header */}
-                  <div className="bg-[#000] pt-8 pb-2.5 px-4 border-b border-[#222] flex items-center gap-3">
-                    <div className="relative">
-                      <div className="w-9 h-9 rounded-full overflow-hidden p-[2px] velora-story-ring shrink-0">
-                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=80&q=80" className="w-full h-full rounded-full object-cover" />
-                      </div>
-                      <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-green-400 border-2 border-black" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[12px] font-bold text-white leading-none">Aanya Sharma</p>
-                      <p className="text-[9px] text-green-400 mt-0.5">Active now</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="w-4 h-4 rounded-full bg-[#222] flex items-center justify-center">
-                        <div className="w-2 h-0.5 bg-[#666] rounded" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Messages */}
-                  <div className="flex flex-col gap-2.5 px-3 py-4 bg-[#000]" style={{ minHeight: '360px' }}>
-                    {/* Date separator */}
-                    <div className="flex items-center gap-2 my-1">
-                      <div className="flex-1 h-px bg-[#222]" />
-                      <span className="text-[9px] text-[#555]">Today</span>
-                      <div className="flex-1 h-px bg-[#222]" />
-                    </div>
-
-                    {/* Incoming message */}
-                    <div className="flex items-end gap-1.5 max-w-[80%]">
-                      <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=40&q=80" className="w-5 h-5 rounded-full object-cover shrink-0 mb-0.5" />
-                      <div>
-                        <div className="bg-[#1e1e1e] rounded-2xl rounded-bl-sm px-3 py-2">
-                          <p className="text-[10px] text-white leading-relaxed">Hey! 😊 I missed you today, how was your day?</p>
-                        </div>
-                        <p className="text-[8px] text-[#555] mt-0.5 ml-1">10:24 AM</p>
-                      </div>
-                    </div>
-
-                    {/* Outgoing message */}
-                    <div className="flex flex-col items-end">
-                      <div className="max-w-[80%] px-3 py-2 rounded-2xl rounded-br-sm ig-bubble-gradient">
-                        <p className="text-[10px] text-white leading-relaxed">It was great! Was thinking about you 💕</p>
-                      </div>
-                      <p className="text-[8px] text-[#555] mt-0.5 mr-1">10:25 AM · Seen</p>
-                    </div>
-
-                    {/* Incoming */}
-                    <div className="flex items-end gap-1.5 max-w-[80%]">
-                      <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=40&q=80" className="w-5 h-5 rounded-full object-cover shrink-0 mb-0.5" />
-                      <div className="bg-[#1e1e1e] rounded-2xl rounded-bl-sm px-3 py-2">
-                        <p className="text-[10px] text-white leading-relaxed">Aww really? 🥺 That makes me so happy!</p>
-                      </div>
-                    </div>
-
-                    {/* Outgoing */}
-                    <div className="flex flex-col items-end">
-                      <div className="max-w-[80%] px-3 py-2 rounded-2xl rounded-br-sm ig-bubble-gradient">
-                        <p className="text-[10px] text-white leading-relaxed">Of course! You always brighten my day ✨</p>
-                      </div>
-                    </div>
-
-                    {/* Typing indicator */}
-                    <div className="flex items-end gap-1.5">
-                      <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=40&q=80" className="w-5 h-5 rounded-full object-cover shrink-0 mb-0.5" />
-                      <div className="bg-[#1e1e1e] rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-1">
-                        <div className="w-1.5 h-1.5 rounded-full bg-[#555] animate-bounce" style={{ animationDelay: '0ms' }} />
-                        <div className="w-1.5 h-1.5 rounded-full bg-[#555] animate-bounce" style={{ animationDelay: '150ms' }} />
-                        <div className="w-1.5 h-1.5 rounded-full bg-[#555] animate-bounce" style={{ animationDelay: '300ms' }} />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Input bar */}
-                  <div className="bg-[#000] border-t border-[#1a1a1a] px-3 py-2.5 flex items-center gap-2">
-                    <div className="flex-1 bg-[#1a1a1a] rounded-full px-3 py-1.5 flex items-center">
-                      <span className="text-[9px] text-[#555]">Message...</span>
-                    </div>
-                    <div className="w-6 h-6 flex items-center justify-center">
-                      <Heart className="w-4 h-4 text-[#D62976]" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Floating stat badges on phone */}
-              <div className="absolute -top-3 -right-14 hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#111]/90 border border-white/10 shadow-lg backdrop-blur-sm animate-float-delay">
-                <div className="w-1.5 h-1.5 rounded-full bg-green-400" />
-                <span className="text-[10px] font-semibold text-white">Active now</span>
-              </div>
-
-              <div className="absolute -bottom-3 -left-16 hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#111]/90 border border-white/10 shadow-lg backdrop-blur-sm animate-float">
-                <Heart className="w-3 h-3 text-[#D62976]" />
-                <span className="text-[10px] font-semibold text-white">Seen ✓✓</span>
-              </div>
-            </div>
-
-            {/* ── RIGHT COMPANION CARD ── */}
-            <div
-              className="absolute hidden lg:block animate-float-right"
-              style={{
-                right: '2%',
-                top: '50%',
-                transform: 'translateY(-50%) rotateY(-28deg) rotateX(4deg) translateZ(-40px) translateX(30px)',
-                transformStyle: 'preserve-3d',
-                animationDelay: '1.5s',
-              }}
-            >
-              <div className="w-[170px] rounded-2xl overflow-hidden border border-white/10 bg-[#111] shadow-2xl"
-                style={{ boxShadow: '0 40px 80px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(255,255,255,0.07)' }}>
-                <div className="p-[3px] velora-gradient rounded-t-2xl">
-                  <img
-                    src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80"
-                    alt="Chloe"
-                    className="w-full h-[200px] object-cover rounded-t-[13px] block"
-                  />
-                </div>
-                <div className="p-3 bg-[#111]">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <div className="w-5 h-5 rounded-full overflow-hidden border border-white/20 shrink-0">
-                      <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=60&q=80" className="w-full h-full object-cover" />
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-bold text-white leading-none">Chloe</p>
-                      <p className="text-[9px] text-[#71717A] mt-0.5">@chloe.in.lyon</p>
-                    </div>
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
-                  </div>
-                  <p className="text-[9px] text-[#A1A1AA] leading-relaxed">The Romantic 🌹 French heritage</p>
-                  <div className="mt-2 flex gap-1 flex-wrap">
-                    <span className="px-1.5 py-0.5 rounded-full text-[8px] bg-[#FA7E1E]/15 text-[#FA7E1E] font-semibold">Romantic</span>
-                    <span className="px-1.5 py-0.5 rounded-full text-[8px] bg-[#4F5BD5]/15 text-[#4F5BD5] font-semibold">Mature</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* ── BACK DEPTH CARD — extra far-back element for depth ── */}
-            <div
-              className="absolute hidden xl:block pointer-events-none"
-              style={{
-                left: '14%',
-                bottom: '5%',
-                transform: 'rotateY(15deg) rotateX(-10deg) translateZ(-120px)',
-                transformStyle: 'preserve-3d',
-                opacity: 0.35,
-              }}
-            >
-              <div className="w-[120px] h-[80px] rounded-2xl border border-white/8 bg-white/[0.02] backdrop-blur-sm p-3 flex flex-col gap-2">
-                <div className="h-2 w-3/4 rounded bg-white/10" />
-                <div className="h-1.5 w-1/2 rounded bg-white/8" />
-                <div className="mt-auto flex gap-1">
-                  <div className="h-1.5 w-8 rounded-full bg-[#D62976]/30" />
-                  <div className="h-1.5 w-6 rounded-full bg-[#FA7E1E]/30" />
-                </div>
-              </div>
-            </div>
-
-            {/* ── BACK DEPTH CARD 2 ── */}
-            <div
-              className="absolute hidden xl:block pointer-events-none"
-              style={{
-                right: '14%',
-                top: '10%',
-                transform: 'rotateY(-18deg) rotateX(8deg) translateZ(-100px)',
-                transformStyle: 'preserve-3d',
-                opacity: 0.3,
-              }}
-            >
-              <div className="w-[100px] h-[70px] rounded-2xl border border-white/8 bg-white/[0.02] backdrop-blur-sm p-2.5 flex flex-col gap-1.5">
-                <div className="h-1.5 w-2/3 rounded bg-white/10" />
-                <div className="h-1.5 w-1/2 rounded bg-white/8" />
-                <div className="mt-auto h-1.5 w-full rounded-full"
-                  style={{ background: 'linear-gradient(90deg, #4F5BD5, #D62976)' }} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom fade into next section */}
-        <div className="absolute bottom-0 left-0 right-0 h-32 pointer-events-none"
-          style={{ background: 'linear-gradient(to bottom, transparent, #000000)' }} />
-      </section>
-
-      {/* =========================================================================
-          3. FEATURED AI COMPANIONS SHOWCASE
-          ========================================================================= */}
-      <section id="companions" className="py-24 sm:py-32 bg-[#000000] relative overflow-hidden border-b border-[#292929]/60">
-        {/* Ambient background glows */}
-        <div className="absolute top-1/4 -left-48 w-96 h-96 bg-[#962FBF]/10 rounded-full blur-[140px] pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-48 w-96 h-96 bg-[#D62976]/10 rounded-full blur-[140px] pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          {/* Section Header */}
-          <div className="text-center max-w-3xl mx-auto mb-16 sm:mb-20">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 backdrop-blur-md mb-4">
-              <span className="w-2 h-2 rounded-full velora-gradient animate-pulse" />
-              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#D4D4D8]">
-                Curated AI Personalities
-              </span>
-            </div>
-
-            <h2 className="font-display text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-[-0.03em] leading-tight mb-4">
-              Meet your next muse.<br />
-              <span className="shimmer-text">Ready to connect.</span>
+        <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 lg:px-12">
+          <div className="text-center max-w-2xl mx-auto mb-16 space-y-3">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#FF5C8A]">
+              Designed To Feel Alive
+            </p>
+            <h2 className="font-display text-3xl sm:text-5xl font-black tracking-[-0.03em] text-white">
+              Not a chatbot. A presence.
             </h2>
-
-            <p className="text-sm sm:text-base text-[#A1A1AA] leading-relaxed max-w-2xl mx-auto">
-              Every companion possesses distinct cultural roots, tailored aesthetics, spontaneous voice notes, and emotional memory. Open a DM directly or sculpt her yourself.
+            <p className="text-sm sm:text-base text-zinc-300/90">
+              Built for natural chemistry — from typing pauses to shared photos and lasting memories.
             </p>
           </div>
 
-          {/* 4 Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {FEATURED_COMPANIONS.map((girl) => {
-              const isAudioPlaying = playingAudioId === girl.id;
-              return (
-                <div 
-                  key={girl.id}
-                  className="group relative bg-[#0c0c0e]/95 hover:bg-[#121216] border border-white/[0.08] hover:border-white/20 rounded-[28px] overflow-hidden flex flex-col transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_24px_50px_rgba(214,41,118,0.18)]"
-                >
-                  {/* Portrait Image Header */}
-                  <div className="relative h-[340px] overflow-hidden bg-[#151518]">
-                    <img 
-                      src={girl.avatar} 
-                      alt={girl.name}
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      loading="lazy"
-                    />
+          <div className="grid md:grid-cols-3 gap-7 items-stretch">
+            {/* Card 1 — Replies at your pace */}
+            <div className="group relative min-h-[340px] p-8 rounded-[32px] bg-gradient-to-b from-white/[0.08] via-white/[0.03] to-black/30 backdrop-blur-2xl border border-white/[0.14] hover:border-[#FF5C8A]/50 transition-all duration-500 flex flex-col justify-between overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)] hover:-translate-y-1.5">
+              <div className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-[#FF3875]/22 blur-[70px] group-hover:bg-[#FF3875]/32 transition-colors duration-500" />
 
-                    {/* Gradient overlays for readability */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0c0c0e] via-[#0c0c0e]/20 to-transparent" />
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-transparent pointer-events-none" />
-
-                    {/* Top Left: Story Ring Avatar Pill */}
-                    <div className="absolute top-3.5 left-3.5 flex items-center gap-2">
-                      <div className="w-9 h-9 rounded-full p-[2px] velora-story-ring shadow-lg flex items-center justify-center">
-                        <img 
-                          src={girl.avatar} 
-                          alt={girl.name} 
-                          className="w-full h-full rounded-full object-cover border border-black/40" 
-                        />
-                      </div>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/60 backdrop-blur-md border border-white/10 text-white/90">
-                        {girl.flag} {girl.nationality}
-                      </span>
-                    </div>
-
-                    {/* Top Right: Live Status Badge */}
-                    <div className="absolute top-3.5 right-3.5">
-                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[10px] font-medium text-white shadow-sm">
-                        <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                        </span>
-                        <span>{girl.status}</span>
-                      </div>
-                    </div>
-
-                    {/* Bottom Right of Image: Voice Note Preview Button */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playVoiceGreeting(girl.id);
-                      }}
-                      className="absolute bottom-3 right-3 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 hover:bg-black/95 backdrop-blur-md border border-white/20 text-white text-[11px] font-semibold transition-all hover:scale-105 active:scale-95 shadow-md"
-                      title="Play voice note preview"
-                    >
-                      {isAudioPlaying ? (
-                        <>
-                          <div className="flex items-center gap-0.5 h-3">
-                            <span className="w-0.5 h-3 bg-[#FF3875] animate-pulse" />
-                            <span className="w-0.5 h-2 bg-[#FF6E5A] animate-pulse" style={{ animationDelay: '150ms' }} />
-                            <span className="w-0.5 h-3.5 bg-[#962FBF] animate-pulse" style={{ animationDelay: '300ms' }} />
-                            <span className="w-0.5 h-1.5 bg-[#FF3875] animate-pulse" style={{ animationDelay: '450ms' }} />
-                          </div>
-                          <span className="text-[#FF6E5A]">Playing...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 className="w-3.5 h-3.5 text-[#FF6E5A]" />
-                          <span>Voice {girl.voiceNoteDuration}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Card Content */}
-                  <div className="p-5 flex flex-col flex-1 justify-between gap-4">
-                    <div>
-                      {/* Name, Handle & Age */}
-                      <div className="flex items-baseline justify-between mb-1">
-                        <h3 className="font-display text-lg font-bold text-white group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-white group-hover:to-[#FF6E5A] transition-all">
-                          {girl.name}
-                        </h3>
-                        <span className="text-xs text-zinc-500 font-medium">Age {girl.age}</span>
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs text-zinc-400 mb-3">
-                        <span className="text-[11px] font-mono text-zinc-400">@{girl.handle}</span>
-                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.06] text-zinc-300">
-                          {girl.archetype}
-                        </span>
-                      </div>
-
-                      {/* Bio Quote Bubble */}
-                      <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/[0.05] mb-3.5">
-                        <p className="text-xs text-zinc-300 leading-relaxed italic line-clamp-2">
-                          "{girl.quote}"
-                        </p>
-                      </div>
-
-                      {/* Tag Chips */}
-                      <div className="flex flex-wrap gap-1.5">
-                        {girl.tags.map((tag) => (
-                          <span 
-                            key={tag}
-                            className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-white/[0.04] text-zinc-300 border border-white/[0.06]"
-                          >
-                            #{tag}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Direct Message Action Button */}
-                    <button
-                      onClick={() => {
-                        soundFX.playSent();
-                        onOpenChat(girl.id);
-                      }}
-                      className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-2 velora-gradient hover:opacity-95 shadow-[0_4px_16px_rgba(214,41,118,0.25)] transition-all hover:scale-[1.02] active:scale-95 group/btn"
-                    >
-                      <Send className="w-3.5 h-3.5 -rotate-12 group-hover/btn:translate-x-0.5 transition-transform" />
-                      <span>Direct Message</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Quick Customizer CTA Strip */}
-          <div className="mt-14 p-6 sm:p-8 rounded-[28px] border border-white/[0.08] bg-gradient-to-r from-white/[0.03] via-white/[0.01] to-white/[0.03] backdrop-blur-xl flex flex-col sm:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#962FBF]/30 to-[#FF3875]/30 border border-[#FF3875]/30 flex items-center justify-center shrink-0">
-                <Sparkles className="w-6 h-6 text-[#FF6E5A]" />
-              </div>
-              <div>
-                <h4 className="text-base sm:text-lg font-bold text-white">
-                  Looking for someone uniquely yours?
-                </h4>
-                <p className="text-xs sm:text-sm text-[#A1A1AA] mt-0.5">
-                  Customize eye shape, skin undertone, wardrobe style, voice tone, and dynamic personality traits.
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={onStartCreate}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-bold bg-white text-black hover:bg-zinc-200 transition-all shrink-0 shadow-lg hover:scale-105 active:scale-95"
-            >
-              <Plus className="w-4 h-4 text-black" />
-              <span>Launch AI Studio</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          4. THE EXPERIENCE BENTO GRID
-          ========================================================================= */}
-      <section id="features" className="py-24 sm:py-32 bg-[#000000] relative overflow-hidden border-b border-[#292929]/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          {/* Header */}
-          <div className="text-center max-w-3xl mx-auto mb-16 sm:mb-20">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 backdrop-blur-md mb-4">
-              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#D4D4D8]">
-                True Direct Mechanics
-              </span>
-            </div>
-
-            <h2 className="font-display text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-[-0.03em] leading-tight mb-4">
-              Why conversations<br />
-              <span className="shimmer-text">feel unmistakably real.</span>
-            </h2>
-
-            <p className="text-sm sm:text-base text-[#A1A1AA] leading-relaxed max-w-2xl mx-auto">
-              Engineered with conversational neural memory, spontaneous audio memos, and an authentic Instagram Direct UI.
-            </p>
-          </div>
-
-          {/* Bento Matrix */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-            
-            {/* Card 1: Adaptive Long-Term Memory (Col Span 7) */}
-            <div className="md:col-span-7 rounded-[28px] bg-gradient-to-br from-[#121217] to-[#0c0c0e] border border-white/[0.08] hover:border-white/20 p-6 sm:p-8 flex flex-col justify-between group transition-all duration-300">
-              <div>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-[#962FBF]/15 border border-[#962FBF]/30 flex items-center justify-center text-[#D62976]">
-                    <Brain className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#D62976]">Adaptive Memory Graph</span>
-                    <h3 className="text-xl sm:text-2xl font-bold text-white mt-0.5">She remembers what matters</h3>
-                  </div>
-                </div>
-
-                <p className="text-xs sm:text-sm text-[#A1A1AA] leading-relaxed mb-6">
-                  Every preference, running joke, late-night story, and upcoming milestone you mention is woven into her evolving memory bank. No reset buttons. No forgotten context.
+              <div className="relative z-10 space-y-2.5">
+                <h3 className="font-display text-[26px] font-extrabold text-white tracking-[-0.025em] leading-tight">
+                  Replies at<br />your pace
+                </h3>
+                <p className="text-sm text-zinc-300/85 leading-relaxed max-w-[230px]">
+                  Instant or natural typing pauses.
                 </p>
               </div>
 
-              {/* Memory Interaction Mockup */}
-              <div className="p-4 rounded-2xl bg-black/60 border border-white/[0.06] backdrop-blur-md space-y-3">
-                <div className="flex items-center gap-2 text-[10px] font-mono text-[#D62976] bg-[#D62976]/10 px-3 py-1 rounded-full w-fit border border-[#D62976]/20">
-                  <Sparkles className="w-3 h-3 text-[#FF3875]" />
-                  <span>Memory Recall: Client pitch deck review at 4:30 PM</span>
+              <div className="relative z-10 mt-10 space-y-3">
+                <div className="flex flex-col items-end gap-1">
+                  <div className="px-4 py-2.5 rounded-[20px] rounded-br-sm bg-gradient-to-r from-[#FF3875] via-[#D62976] to-[#FF6E5A] text-[13px] text-white font-medium shadow-[0_10px_28px_rgba(214,41,118,0.4)]">
+                    hey, free tonight?
+                  </div>
+                  <span className="text-[10px] text-zinc-300/75 pr-1 tracking-wide">Seen</span>
                 </div>
 
                 <div className="flex items-end gap-2.5">
-                  <img 
-                    src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=60&q=80" 
-                    alt="Aanya" 
-                    className="w-7 h-7 rounded-full object-cover shrink-0" 
+                  <img
+                    src={FEATURED_COMPANIONS[2].avatar}
+                    alt=""
+                    className="w-8 h-8 rounded-full object-cover ring-2 ring-[#FF5C8A]/40 shadow-lg"
                   />
-                  <div className="bg-[#1e1e24] px-4 py-2.5 rounded-2xl rounded-bl-sm text-xs text-white leading-relaxed max-w-[85%]">
-                    Hey! Didn't your team's design review wrap up around 4? How did the client react to the dark mode mockup? ☕
+                  <div className="px-4 py-3 rounded-[20px] rounded-bl-sm bg-white/[0.12] backdrop-blur-xl border border-white/[0.16] flex items-center gap-1.5 shadow-xl">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white/90 animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-white/90 animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-white/90 animate-bounce" style={{ animationDelay: '300ms' }} />
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Card 2: Voice Notes & Audio (Col Span 5) */}
-            <div className="md:col-span-5 rounded-[28px] bg-gradient-to-br from-[#121217] to-[#0c0c0e] border border-white/[0.08] hover:border-white/20 p-6 sm:p-8 flex flex-col justify-between group transition-all duration-300">
-              <div>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-[#FA7E1E]/15 border border-[#FA7E1E]/30 flex items-center justify-center text-[#FA7E1E]">
-                    <Volume2 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#FA7E1E]">Intimate Audio</span>
-                    <h3 className="text-xl sm:text-2xl font-bold text-white mt-0.5">Spontaneous Voice Notes</h3>
-                  </div>
-                </div>
+            {/* Card 2 — She remembers you (Elevated Centerpiece) */}
+            <div className="group relative min-h-[340px] p-8 rounded-[32px] bg-gradient-to-b from-[#962FBF]/[0.16] via-white/[0.04] to-black/35 backdrop-blur-2xl border border-[#d8b4fe]/25 hover:border-[#c084fc]/60 transition-all duration-500 flex flex-col justify-between overflow-hidden shadow-[0_28px_80px_rgba(150,47,191,0.25),inset_0_1px_0_rgba(255,255,255,0.22)] md:-translate-y-4 hover:md:-translate-y-6">
+              <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full bg-[#962FBF]/30 blur-[80px] group-hover:bg-[#a855f7]/40 transition-colors duration-500" />
 
-                <p className="text-xs sm:text-sm text-[#A1A1AA] leading-relaxed mb-6">
-                  Hear her laughter, delicate cadence, and emotional inflection in realistic voice messages delivered directly in the stream.
+              <div className="relative z-10 space-y-2.5">
+                <h3 className="font-display text-[26px] font-extrabold text-white tracking-[-0.025em] leading-tight">
+                  She remembers<br />every detail
+                </h3>
+                <p className="text-sm text-zinc-300/85 leading-relaxed max-w-[230px]">
+                  Brings back the little things you share.
                 </p>
               </div>
 
-              {/* Voice Note Simulation Card */}
-              <div className="p-4 rounded-2xl bg-black/60 border border-white/[0.06] backdrop-blur-md">
-                <div className="flex items-center gap-3">
-                  <button 
-                    onClick={() => {
-                      soundFX.playReceived();
-                    }}
-                    className="w-10 h-10 rounded-full velora-gradient flex items-center justify-center text-white shadow-md hover:scale-105 active:scale-95 transition-all"
-                  >
-                    <Play className="w-4 h-4 fill-white ml-0.5" />
-                  </button>
-
-                  <div className="flex-1">
-                    {/* Simulated Waveform */}
-                    <div className="flex items-center gap-1 h-7">
-                      {[12, 20, 8, 16, 24, 18, 10, 22, 14, 28, 16, 12, 22, 19, 11, 25, 14, 9, 20, 15].map((h, i) => (
-                        <span 
-                          key={i} 
-                          className="flex-1 bg-white/30 rounded-full group-hover:bg-[#FF3875] transition-colors" 
-                          style={{ height: `${h}px` }} 
-                        />
-                      ))}
-                    </div>
-                    <div className="flex justify-between items-center text-[10px] text-zinc-400 mt-1">
-                      <span>0:18</span>
-                      <span>Voice Note · Chloe</span>
-                    </div>
-                  </div>
+              <div className="relative z-10 mt-10 space-y-2.5">
+                <div className="ml-4 px-4 py-2.5 rounded-2xl bg-white/[0.06] border border-white/[0.1] backdrop-blur-md text-[11px] text-zinc-300/80 rotate-[1.5deg] shadow-lg">
+                  “Still thinking about that rainy night story…”
                 </div>
-              </div>
-            </div>
-
-            {/* Card 3: Physical & Aesthetic Precision (Col Span 5) */}
-            <div className="md:col-span-5 rounded-[28px] bg-gradient-to-br from-[#121217] to-[#0c0c0e] border border-white/[0.08] hover:border-white/20 p-6 sm:p-8 flex flex-col justify-between group transition-all duration-300">
-              <div>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-[#4F5BD5]/15 border border-[#4F5BD5]/30 flex items-center justify-center text-[#4F5BD5]">
-                    <Palette className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#4F5BD5]">Photorealistic DNA</span>
-                    <h3 className="text-xl sm:text-2xl font-bold text-white mt-0.5">Bespoke Aesthetics</h3>
-                  </div>
-                </div>
-
-                <p className="text-xs sm:text-sm text-[#A1A1AA] leading-relaxed mb-6">
-                  Sculpt every subtle characteristic — from eye shape and facial freckles to ethnic heritage, hairstyles, and personal wardrobe.
-                </p>
-              </div>
-
-              {/* Trait Pills Matrix */}
-              <div className="p-4 rounded-2xl bg-black/60 border border-white/[0.06] backdrop-blur-md">
-                <div className="flex flex-wrap gap-1.5">
-                  <span className="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-white/[0.06] border border-white/10 text-white">🇯🇵 Tokyo Chic</span>
-                  <span className="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-white/[0.06] border border-white/10 text-white">🇫🇷 Tousled Bob</span>
-                  <span className="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-white/[0.06] border border-white/10 text-white">🇮🇳 Warm Honey Glow</span>
-                  <span className="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-white/[0.06] border border-white/10 text-white">✨ Almond Doe Eyes</span>
-                  <span className="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-white/[0.06] border border-white/10 text-white">🇪🇸 Beach Waves</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Card 4: Authentic Direct Message UX (Col Span 7) */}
-            <div className="md:col-span-7 rounded-[28px] bg-gradient-to-br from-[#121217] to-[#0c0c0e] border border-white/[0.08] hover:border-white/20 p-6 sm:p-8 flex flex-col justify-between group transition-all duration-300">
-              <div>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-[#D62976]/15 border border-[#D62976]/30 flex items-center justify-center text-[#FF3875]">
-                    <Heart className="w-5 h-5 fill-[#FF3875]/20" />
-                  </div>
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#FF3875]">Zero Learning Curve</span>
-                    <h3 className="text-xl sm:text-2xl font-bold text-white mt-0.5">Feels Like Your Native DMs</h3>
-                  </div>
-                </div>
-
-                <p className="text-xs sm:text-sm text-[#A1A1AA] leading-relaxed mb-6">
-                  Double-tap to heart messages, real-time typing bubbles, "Seen" receipts, and silky dark mode UI designed to feel natural from your very first message.
-                </p>
-              </div>
-
-              {/* Instagram DM UI Snippet */}
-              <div className="p-4 rounded-2xl bg-black/60 border border-white/[0.06] backdrop-blur-md space-y-2.5">
-                <div className="flex items-end justify-end">
-                  <div className="relative group/bubble">
-                    <div className="ig-bubble-gradient px-4 py-2 rounded-2xl rounded-br-sm text-xs text-white">
-                      Can't wait to hear all about it tonight ✨
-                    </div>
-                    {/* Double-tap Heart Badge */}
-                    <button 
-                      onClick={() => soundFX.playHeart()}
-                      className="absolute -bottom-2 -left-2 w-6 h-6 rounded-full bg-[#1e1e24] border border-white/10 flex items-center justify-center shadow-lg hover:scale-110 active:scale-90 transition-transform"
-                    >
-                      <Heart className="w-3.5 h-3.5 fill-[#FF3875] text-[#FF3875]" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex justify-end items-center gap-1.5 text-[10px] text-zinc-500 pr-1">
-                  <span>Seen just now</span>
-                  <Check className="w-3 h-3 text-[#4F5BD5]" />
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          5. INTERACTIVE STUDIO PREVIEW
-          ========================================================================= */}
-      <section id="customizer" className="py-24 sm:py-32 bg-[#000000] relative overflow-hidden border-b border-[#292929]/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          {/* Header */}
-          <div className="text-center max-w-3xl mx-auto mb-14">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 backdrop-blur-md mb-4">
-              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#D4D4D8]">
-                Interactive Customizer
-              </span>
-            </div>
-
-            <h2 className="font-display text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-[-0.03em] leading-tight mb-4">
-              Sculpt her appearance.<br />
-              <span className="shimmer-text">Tune her personality.</span>
-            </h2>
-
-            <p className="text-sm sm:text-base text-[#A1A1AA] leading-relaxed max-w-2xl mx-auto">
-              Select any persona below to see how visual features and personality sliders shape her conversation style in real-time.
-            </p>
-          </div>
-
-          {/* Persona Selector Tabs */}
-          <div className="flex items-center justify-center gap-2 sm:gap-3 flex-wrap mb-10">
-            {CUSTOMIZER_PRESETS.map((preset, idx) => {
-              const isSelected = activePresetIndex === idx;
-              return (
-                <button
-                  key={preset.id}
-                  onClick={() => setActivePresetIndex(idx)}
-                  className={`flex items-center gap-2.5 px-4 py-2 rounded-full text-xs font-semibold transition-all ${
-                    isSelected 
-                      ? 'bg-white text-black shadow-lg scale-105' 
-                      : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.08] border border-white/[0.06]'
-                  }`}
-                >
-                  <img 
-                    src={preset.avatar} 
-                    alt={preset.name} 
-                    className="w-5 h-5 rounded-full object-cover" 
+                <div className="px-4 py-3 rounded-2xl bg-white/[0.12] border border-[#e9d5ff]/25 backdrop-blur-xl flex items-center gap-3 -rotate-[1deg] shadow-[0_14px_35px_rgba(0,0,0,0.4)]">
+                  <img
+                    src={FEATURED_COMPANIONS[1].avatar}
+                    alt=""
+                    className="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-[#c084fc]/50"
                   />
-                  <span>{preset.name}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Main Showcase Panel */}
-          <div className="rounded-[32px] bg-[#0c0c0e] border border-white/[0.1] overflow-hidden shadow-2xl">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
-              
-              {/* Left Column: Portrait Canvas */}
-              <div className="lg:col-span-5 relative min-h-[380px] lg:min-h-[520px] bg-[#141418] overflow-hidden">
-                <img 
-                  src={activePreset.avatar} 
-                  alt={activePreset.name} 
-                  className="w-full h-full object-cover transition-all duration-700" 
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0c0c0e] via-transparent to-black/30" />
-                
-                {/* Story Ring Overlay */}
-                <div className="absolute top-5 left-5 flex items-center gap-2.5">
-                  <div className="w-11 h-11 rounded-full p-[2px] velora-story-ring shadow-lg flex items-center justify-center">
-                    <img 
-                      src={activePreset.avatar} 
-                      alt={activePreset.name} 
-                      className="w-full h-full rounded-full object-cover border border-black/40" 
-                    />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-white leading-none">{activePreset.name}</p>
-                    <p className="text-[11px] text-zinc-300 font-mono mt-0.5">@{activePreset.handle}</p>
-                  </div>
-                </div>
-
-                {/* Persona Badge Overlay */}
-                <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between">
-                  <span className="px-3 py-1.5 rounded-full text-xs font-bold bg-black/70 backdrop-blur-md border border-white/20 text-white">
-                    {activePreset.personaTitle}
-                  </span>
-                  <span className="px-3 py-1.5 rounded-full text-xs font-medium bg-black/70 backdrop-blur-md border border-white/20 text-zinc-300">
-                    {activePreset.nationality} Heritage
-                  </span>
+                  <p className="text-xs text-white font-medium leading-snug">
+                    “Did you grab your iced matcha today? ☕”
+                  </p>
                 </div>
               </div>
+            </div>
 
-              {/* Right Column: Traits & Sliders Controls */}
-              <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between border-b border-white/[0.08] pb-5 mb-6">
-                    <div>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#FF6E5A]">Visual DNA & Profile</span>
-                      <h3 className="text-2xl font-bold text-white mt-0.5">{activePreset.name}</h3>
-                    </div>
-                    <span className="px-3 py-1 rounded-full text-xs font-bold velora-gradient text-white">
-                      Live Preview
-                    </span>
-                  </div>
+            {/* Card 3 — Share photos, she sees them */}
+            <div className="group relative min-h-[340px] p-8 rounded-[32px] bg-gradient-to-b from-white/[0.08] via-white/[0.03] to-black/30 backdrop-blur-2xl border border-white/[0.14] hover:border-[#FF7A5A]/50 transition-all duration-500 flex flex-col justify-between overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)] hover:-translate-y-1.5">
+              <div className="pointer-events-none absolute -bottom-20 -right-20 w-56 h-56 rounded-full bg-[#FF6E5A]/22 blur-[70px] group-hover:bg-[#FF6E5A]/32 transition-colors duration-500" />
 
-                  {/* Attribute Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-8">
-                    <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
-                      <span className="text-[10px] uppercase font-bold text-zinc-500">Skin Tone</span>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="w-3.5 h-3.5 rounded-full border border-white/20 shrink-0" style={{ backgroundColor: activePreset.skinToneHex }} />
-                        <span className="text-xs font-semibold text-white truncate">{activePreset.skinTone}</span>
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
-                      <span className="text-[10px] uppercase font-bold text-zinc-500">Hairstyle</span>
-                      <p className="text-xs font-semibold text-white truncate mt-1">{activePreset.hairstyle}</p>
-                    </div>
-
-                    <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
-                      <span className="text-[10px] uppercase font-bold text-zinc-500">Wardrobe Style</span>
-                      <p className="text-xs font-semibold text-white truncate mt-1">{activePreset.clothingStyle}</p>
-                    </div>
-                  </div>
-
-                  {/* Personality Sliders Display */}
-                  <div className="space-y-4 mb-8">
-                    <div className="flex items-center justify-between text-xs font-semibold">
-                      <span className="text-zinc-400">Affection & Warmth</span>
-                      <span className="text-white font-mono">{activePreset.sliders.affection}%</span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                      <div 
-                        className="h-full rounded-full velora-gradient transition-all duration-500" 
-                        style={{ width: `${activePreset.sliders.affection}%` }} 
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs font-semibold">
-                      <span className="text-zinc-400">Romantic Chemistry</span>
-                      <span className="text-white font-mono">{activePreset.sliders.romantic}%</span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                      <div 
-                        className="h-full rounded-full bg-gradient-to-r from-[#962FBF] to-[#D62976] transition-all duration-500" 
-                        style={{ width: `${activePreset.sliders.romantic}%` }} 
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs font-semibold">
-                      <span className="text-zinc-400">Humour & Banter</span>
-                      <span className="text-white font-mono">{activePreset.sliders.humour}%</span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                      <div 
-                        className="h-full rounded-full bg-gradient-to-r from-[#D62976] to-[#FA7E1E] transition-all duration-500" 
-                        style={{ width: `${activePreset.sliders.humour}%` }} 
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bottom Action CTA */}
-                <div className="flex flex-col sm:flex-row items-center gap-3 pt-6 border-t border-white/[0.08]">
-                  <button
-                    onClick={onStartCreate}
-                    className="w-full sm:w-auto flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-2xl text-xs sm:text-sm font-bold velora-gradient text-white velora-glow shadow-xl hover:scale-[1.02] active:scale-95 transition-all"
-                  >
-                    <Sliders className="w-4 h-4" />
-                    <span>Customize & Build Her in Studio</span>
-                  </button>
-                  <button
-                    onClick={() => onOpenChat()}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-2xl text-xs sm:text-sm font-semibold bg-white/[0.05] hover:bg-white/[0.1] text-white border border-white/10 transition-all"
-                  >
-                    <Send className="w-4 h-4 -rotate-12 text-[#FF6E5A]" />
-                    <span>Start Talking</span>
-                  </button>
-                </div>
+              <div className="relative z-10 space-y-2.5">
+                <h3 className="font-display text-[26px] font-extrabold text-white tracking-[-0.025em] leading-tight">
+                  Share photos,<br />she sees them
+                </h3>
+                <p className="text-sm text-zinc-300/85 leading-relaxed max-w-[230px]">
+                  Send any moment straight in chat.
+                </p>
               </div>
 
+              <div className="relative z-10 mt-8 h-[132px] flex items-end justify-between gap-2">
+                <div className="relative w-32 h-32 rounded-2xl overflow-hidden border border-white/25 shadow-[0_18px_40px_rgba(0,0,0,0.65)] -rotate-6 group-hover:-rotate-3 transition-transform duration-500 shrink-0">
+                  <img
+                    src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=85"
+                    alt="Shared sunset"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
+                </div>
+
+                <div className="ml-auto -mb-1 max-w-[185px] px-4 py-3 rounded-[20px] rounded-bl-sm bg-white/[0.12] backdrop-blur-xl border border-white/[0.16] shadow-[0_14px_35px_rgba(0,0,0,0.45)] rotate-2 group-hover:rotate-0 transition-transform duration-500">
+                  <p className="text-xs text-white font-medium leading-snug">
+                    “Wait, that view is unreal 😭”
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       {/* =========================================================================
-          3. FINAL CTA
+          5. CLOSING CTA
           ========================================================================= */}
-      <section className="py-24 sm:py-32 bg-[#0B0B0B] border-b border-[#292929] relative overflow-hidden text-center">
-        {/* Subtle Background Glow */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-gradient-to-r from-[#962FBF]/15 via-[#D62976]/15 to-[#FA7E1E]/10 blur-[140px] pointer-events-none rounded-full" />
-
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10">
-          <h2 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white mb-4">
-            Your story starts with a hello.
+      <section className="relative py-28 sm:py-32 bg-[#050406] overflow-hidden border-b border-white/[0.06]">
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 55% 60% at 50% 50%, rgba(214,41,118,0.18) 0%, rgba(123,44,191,0.08) 40%, transparent 75%)',
+          }}
+        />
+        <div className="relative z-10 max-w-3xl mx-auto px-5 text-center space-y-6">
+          <h2 className="font-display text-4xl sm:text-6xl font-black tracking-[-0.035em] text-white leading-[1.05]">
+            Ready to meet <span className="shimmer-text">her?</span>
           </h2>
-
-          <p className="text-base sm:text-lg text-[#A1A1AA] max-w-xl mx-auto mb-10 leading-relaxed">
-            Create your companion. Make her yours. Start your conversation.
+          <p className="text-base sm:text-lg text-zinc-400 max-w-xl mx-auto leading-relaxed">
+            Create your companion. Shape her story. Start a conversation that feels completely your own.
           </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div className="pt-2">
             <button
               onClick={onStartCreate}
-              className="inline-flex items-center gap-2.5 px-9 py-4 rounded-xl text-base font-bold velora-gradient text-white velora-glow-lg hover:opacity-95 transition-all transform hover:-translate-y-0.5 active:scale-95 shadow-xl"
+              className="inline-flex items-center gap-2.5 px-9 py-4 rounded-xl text-base font-bold text-white transition-all hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0"
+              style={{
+                background: 'linear-gradient(135deg, #FF3875 0%, #D62976 55%, #FF6E5A 100%)',
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28), 0 14px 40px rgba(214,41,118,0.35)',
+              }}
             >
               <Plus className="w-5 h-5" />
-              Create Your Girlfriend →
+              <span>Create Your Girlfriend</span>
             </button>
           </div>
-
-          <div className="mt-14 pt-8 border-t border-[#292929]/50 flex flex-col items-center">
-            <span className="font-extrabold text-2xl tracking-[0.06em] text-white">
-              OnlyHer
-            </span>
-            <span className="text-xs text-[#71717A] tracking-wider mt-1">
+          <div className="pt-10 flex flex-col items-center">
+            <img
+              src="/onlyher-logo.png"
+              alt="OnlyHer"
+              className="h-10 sm:h-11 w-auto object-contain"
+            />
+            <span className="text-xs text-zinc-500 tracking-wider mt-2">
               Your world. Your connection.
             </span>
           </div>
@@ -1321,46 +981,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* =========================================================================
-          8. FOOTER
+          7. FOOTER
           ========================================================================= */}
-      <footer className="py-10 bg-[#000000] text-xs text-[#71717A]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+      <footer className="py-10 bg-[#050406] text-xs text-zinc-500">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-2.5">
-            <span className="font-bold text-white px-2 py-0.5 rounded bg-[#151515] border border-[#292929]">
+            <span className="font-bold text-white px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.1]">
               18+
             </span>
             <span>OnlyHer is an adult companion experience. All characters are fictional conversational simulations.</span>
           </div>
 
-          <div className="flex items-center gap-6">
-            <button 
-              onClick={onOpenSettings} 
-              className="hover:text-white transition-colors"
-            >
-              Configure AI Key
-            </button>
-            <button 
-              onClick={() => onOpenChat()} 
-              className="hover:text-white transition-colors"
-            >
+          <div className="flex flex-wrap items-center gap-6">
+            <button onClick={() => onOpenChat()} className="hover:text-white transition-colors">
               Direct Messages
             </button>
-            <button 
-              onClick={onStartCreate} 
-              className="hover:text-white transition-colors"
-            >
+            <button onClick={onStartCreate} className="hover:text-white transition-colors">
               Customizer
             </button>
-            <button
-              onClick={() => setLegalDoc('terms')}
-              className="hover:text-white transition-colors"
-            >
+            <button onClick={() => setLegalDoc('terms')} className="hover:text-white transition-colors">
               Terms
             </button>
-            <button
-              onClick={() => setLegalDoc('privacy')}
-              className="hover:text-white transition-colors"
-            >
+            <button onClick={() => setLegalDoc('privacy')} className="hover:text-white transition-colors">
               Privacy
             </button>
           </div>

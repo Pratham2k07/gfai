@@ -236,7 +236,7 @@ export async function createCharacter(character: Partial<Character>): Promise<Ch
   const cleanName = character.name?.trim() || 'Girlfriend';
   const cleanHandle = character.handle?.trim() || cleanName.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'companion';
   const cleanAvatar = character.avatar?.trim() || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80';
-  const cleanIntro = character.introduction?.trim() || `Hey! So glad we finally matched on Instagram. How is your day going? 💕`;
+  const cleanIntro = character.introduction?.trim() || `Hey! How is your day going? ✨`;
   const cleanBackstory = character.backstory?.trim() || `${cleanName} is an expressive, loving companion who enjoys chatting with you in Instagram DMs.`;
 
   const fallbackCharacter: Character = {

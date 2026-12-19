@@ -71,12 +71,13 @@ export class AIService {
   ): Promise<AIServiceResponse> {
     const ai = new GoogleGenAI({ apiKey });
 
-    // Candidate models to try in order of preference
+    // Candidate models ordered for fastest reliable response (< 5s on Instant mode)
     const deprecated = ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash'];
     const userConfiguredModel = settings.model && !deprecated.includes(settings.model.trim()) ? settings.model.trim() : null;
+    const fastDefaults = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
     const modelCandidates = userConfiguredModel
-      ? [userConfiguredModel, 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest']
-      : ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
+      ? [userConfiguredModel, ...fastDefaults]
+      : fastDefaults;
     const modelsToTry = Array.from(new Set(modelCandidates));
 
     // Filter out incomingMessage if it is already recorded at the end of history to prevent duplicate prompt input
@@ -119,26 +120,29 @@ export class AIService {
     let lastError: any = null;
     for (const model of modelsToTry) {
       try {
-        const response = await ai.models.generateContent({
-          model,
-          contents,
-          config: {
-            systemInstruction: systemPrompt,
-            temperature: 0.85,
-            maxOutputTokens: 600,
-          }
-        });
+        const response = await Promise.race([
+          ai.models.generateContent({
+            model,
+            contents,
+            config: {
+              systemInstruction: systemPrompt,
+              temperature: 0.85,
+              maxOutputTokens: 250,
+            }
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error(`TIMEOUT:${model}`)), 3800)
+          )
+        ]);
 
-        const rawReply = response.text?.trim() || "Hey... I got a little distracted, what did you just say? 💕";
+        const rawReply = response.text?.trim() || "Hey... I got a little distracted, what did you just say?";
         const reply = cleanAIReply(rawReply);
 
-        // Attempt background memory extraction
-        const extractedMemory = await this.extractMemoryGemini(ai, model, incomingMessage);
-
-        return { reply, extractedMemory };
+        // Skip blocking memory extraction on the critical reply path so Instant replies return under 5s
+        return { reply, extractedMemory: undefined };
       } catch (err: any) {
         lastError = err;
-        console.warn(`Gemini model ${model} failed, trying next candidate...`, err?.message || err);
+        console.warn(`Gemini model ${model} failed or timed out, trying next candidate...`, err?.message || err);
       }
     }
 

@@ -402,66 +402,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </div>
               </div>
 
-              {/* Quick Settings & Controls */}
-              <div className="space-y-2 border-t border-white/[0.08] pt-4">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block px-1">
-                  Preferences & Tools
-                </span>
-
-                <div className="grid grid-cols-2 gap-2">
-                  {/* Sound FX Toggle */}
-                  <button
-                    onClick={handleToggleSound}
-                    className="p-3 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] flex items-center justify-between text-xs text-white transition-colors"
-                  >
-                    <div className="flex items-center gap-2">
-                      {soundEnabled ? (
-                        <Volume2 className="w-4 h-4 text-[#FA7E1E]" />
-                      ) : (
-                        <VolumeX className="w-4 h-4 text-zinc-500" />
-                      )}
-                      <span>Sound Effects</span>
-                    </div>
-                    <span className="text-[10px] font-bold text-zinc-400">
-                      {soundEnabled ? 'ON' : 'OFF'}
-                    </span>
-                  </button>
-
-                  {/* Theme Switcher */}
-                  <button
-                    onClick={onToggleTheme}
-                    className="p-3 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] flex items-center justify-between text-xs text-white transition-colors"
-                  >
-                    <div className="flex items-center gap-2">
-                      {theme === 'dark' ? (
-                        <Sun className="w-4 h-4 text-yellow-400" />
-                      ) : (
-                        <Moon className="w-4 h-4 text-indigo-400" />
-                      )}
-                      <span>Theme</span>
-                    </div>
-                    <span className="text-[10px] font-bold text-zinc-400 uppercase">
-                      {theme}
-                    </span>
-                  </button>
-                </div>
-
-                {/* API Key Config */}
-                <button
-                  onClick={() => {
-                    onClose();
-                    onOpenSettings();
-                  }}
-                  className="w-full p-3 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] flex items-center justify-between text-xs text-white transition-colors"
-                >
-                  <div className="flex items-center gap-2">
-                    <Key className="w-4 h-4 text-[#D62976]" />
-                    <span>Google Gemini API Key</span>
-                  </div>
-                  <span className="text-[10px] font-bold text-[#FF6E5A]">Configure →</span>
-                </button>
-              </div>
-
               {/* Footer Account Actions */}
               <div className="flex items-center gap-2 border-t border-white/[0.08] pt-4">
                 <button

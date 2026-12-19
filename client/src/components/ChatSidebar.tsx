@@ -117,22 +117,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           >
             <SquarePen className="w-4 h-4 text-[#FF3875]" />
           </button>
-
-          <button
-            onClick={onToggleTheme}
-            className="p-2 rounded-full text-gray-400 hover:text-white hover:bg-white/[0.06] transition-colors"
-            title="Toggle theme"
-          >
-            {theme === 'dark' ? <Sun className="w-4 h-4 text-yellow-400" /> : <Moon className="w-4 h-4 text-gray-700" />}
-          </button>
-
-          <button
-            onClick={onOpenSettings}
-            className="p-2 rounded-full text-gray-400 hover:text-white hover:bg-white/[0.06] transition-colors"
-            title="Settings & API Key"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
         </div>
       </div>
 

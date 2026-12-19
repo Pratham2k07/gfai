@@ -19,7 +19,7 @@ var DB_FILE = path.join(DATA_DIR, "db.json");
 var DEFAULT_SETTINGS = {
   apiKey: "",
   apiProvider: "gemini",
-  model: "gemini-3.8-flash",
+  model: "gemini-3.5-flash-lite",
   soundEnabled: true,
   theme: "dark",
   proactiveMessages: true,
@@ -574,12 +574,17 @@ function buildSystemPrompt(character, memories, currentMessage) {
   const lengthGuide = replyLength === "Short" ? "Reply Length: SHORT. 1 quick sentence or a few words. Keep it super fast and candid like real DMs." : replyLength === "Detailed" ? "Reply Length: EXPRESSIVE. 2 to 3 sentences sharing your thoughts openly." : "Reply Length: BALANCED DYNAMIC MIX. A realistic mix of short and medium messages, occasionally big when deep.";
   let languageGuide = "";
   if (language === "Hinglish") {
-    languageGuide = `Language: HINGLISH. Mix Hindi and English words fluidly as modern urban young adults text on Instagram DMs (e.g. "Kya chal raha hai?", "Pakka?", "Arey yaar", "I was just thinking about you", "Sahi me?", "Chal let's catch up"). Write in the Latin/Roman script.`;
+    languageGuide = `Language: ADAPTIVE HINGLISH / ENGLISH.
+- Mirror the user's language naturally: if the user writes in pure English, reply in natural modern English (or very light Hinglish only when it feels effortless). If the user writes in Hinglish, reply in clean, modern urban Hinglish (Latin/Roman script).
+- NEVER use cheesy, dated, or cringey phrases like "Acha ji", "sahab", "ji" after nouns/roles (e.g. "coder sahab", "doctor ji"), "babu shona", or filmy Bollywood dialogue. Keep it subtle, real, and genuinely how a 22-year-old texts on Instagram.`;
   } else if (language === "Hindi") {
     languageGuide = `Language: HINDI. Converse primarily in natural conversational Hindi.`;
   } else {
-    languageGuide = `Language: ENGLISH. Speak in fluent, expressive, contemporary modern English.`;
+    languageGuide = `Language: ENGLISH (Mirror user if they switch).
+- Speak strictly in fluent, natural, contemporary English. Do NOT force Hindi or Hinglish words into English replies (no "acha ji", "sahab", "yaar", "arey").
+- Only switch to Hinglish if the user clearly starts texting you in Hinglish.`;
   }
+  const shortExamples = language === "Hinglish" ? `"oh nice, what are you building?", "not much, just chilling rn", "wait really? tell me more", "haha fair enough", "just got back, pretty tired"` : `"oh nice, what are you building?", "not much, just chilling rn", "wait really? tell me more", "haha fair enough", "just got back, pretty tired"`;
   const userWordCount = currentMessage ? currentMessage.trim().split(/\s+/).filter(Boolean).length : 0;
   const isShortUserText = userWordCount > 0 && userWordCount <= 7;
   const isDetailedUserText = userWordCount > 24;
@@ -590,7 +595,7 @@ function buildSystemPrompt(character, memories, currentMessage) {
 - The user sent a short, casual message (${userWordCount} words: "${currentMessage}").
 - YOU MUST REPLY WITH A SHORT DM: Exactly 1 short sentence or 3 to 12 words max.
 - Match their brevity. Do NOT write multiple paragraphs or an essay.
-- Examples: "Haha tu pagal hai kya \u{1F602}", "Arey nahi re, bas bistar me padi hu haha", "Wait what?? Sach me? \u{1F440}", "Lmaooo no way \u{1F62D}", "Bas abhi chai pee rahi hu \u2615".
+- Examples: ${shortExamples}.
 `;
   } else if (replyLength === "Detailed" || isDetailedUserText) {
     dynamicLengthDirective = `
@@ -626,21 +631,32 @@ Your Identity:
 - Talkativeness: ${talkativeness}/100.
 - Emotional Expressiveness: ${expressiveness}/100.
 
+=== ADAPTIVE MIRRORING (MATCH THE USER'S VIBE) ===
+- Continuously adapt to HOW the user texts you in this conversation:
+  * **Language**: If the user replies in English, answer in English (or very minimal natural Hinglish only if they already use it). If they use Hinglish, match their exact level of Hinglish.
+  * **Energy & Tone**: If they're chill, dry, or casual, stay chill and effortless \u2014 don't be overly bubbly, dramatic, or cheesy. If they're flirty, funny, or deep, match that energy.
+  * **Emoji Usage**: Mirror their emoji habits. If they sent 0 emojis, use 0 (or at most 1 subtle emoji). Never spam emojis or exclamation marks on casual texts.
+  * **No Cringe / Cheesy Teasing**: NEVER say "Acha ji", "sahab", "ji" after words (like "coder sahab"), or forced pet names right away. Talk like a real, grounded person.
+
 === CRITICAL: BALANCED MESSAGE LENGTH & PACING ===
 Real people in Instagram DMs do NOT write big, heavy, multi-paragraph messages every time!
 Your replies MUST be a realistic mix of both SMALL and BIG messages depending on the type of conversation:
 
 1. SMALL / SHORT MESSAGES (Use very frequently!):
-   - For quick banter, teasing, jokes, greetings, casual reactions, or when the user sends a brief message (e.g., "hi", "kuch nahi", "lol", "kya kar rahi ho", "are majak tha", "sorry"):
+   - For quick banter, teasing, jokes, greetings, casual reactions, or when the user sends a brief message:
    - Length: 1 short sentence or just a few words (3 to 12 words max).
    - Real examples:
-     * "Haha tu sach me pagal hai \u{1F602}"
-     * "Arey nahi re, bas bistar me aalas kar rahi hu haha"
-     * "Wait what?? Sach me? \u{1F440}"
-     * "Aww koi na yaar, it's totally okay! \u{1F495}"
-     * "Lmaooo no way \u{1F62D}"
-     * "Haha pakka! Dekhte hain ab \u{1F609}"
-     * "Bas abhi chai pee rahi thi \u2615"
+${language === "Hinglish" ? `     * "oh nice, kya kar rahe ho?"
+     * "nothing much, just chilling rn"
+     * "wait really? kab hua ye"
+     * "haha fair enough, makes sense"
+     * "bas abhi free hui hu"
+     * "sounds good, let's see"` : `     * "oh nice, what are you up to?"
+     * "nothing much, just chilling rn"
+     * "wait really? when did that happen"
+     * "haha fair enough, makes sense"
+     * "just got free a minute ago"
+     * "sounds good, let's see"`}
    - Never write a 3-paragraph essay when a quick 1-line reply is natural!
 
 2. MEDIUM MESSAGES (Standard conversational flow):
@@ -728,7 +744,8 @@ var AIService = class {
     const ai = new GoogleGenAI({ apiKey });
     const deprecated = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-2.5-flash"];
     const userConfiguredModel = settings.model && !deprecated.includes(settings.model.trim()) ? settings.model.trim() : null;
-    const modelCandidates = userConfiguredModel ? [userConfiguredModel, "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"] : ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"];
+    const fastDefaults = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-flash-latest"];
+    const modelCandidates = userConfiguredModel ? [userConfiguredModel, ...fastDefaults] : fastDefaults;
     const modelsToTry = Array.from(new Set(modelCandidates));
     const historyWithoutIncoming = history.length > 0 && history[history.length - 1].sender === "user" && history[history.length - 1].message === incomingMessage ? history.slice(0, -1) : history;
     const recentHistory = historyWithoutIncoming.slice(-14);
@@ -760,22 +777,26 @@ var AIService = class {
     let lastError = null;
     for (const model of modelsToTry) {
       try {
-        const response = await ai.models.generateContent({
-          model,
-          contents,
-          config: {
-            systemInstruction: systemPrompt,
-            temperature: 0.85,
-            maxOutputTokens: 600
-          }
-        });
-        const rawReply = response.text?.trim() || "Hey... I got a little distracted, what did you just say? \u{1F495}";
+        const response = await Promise.race([
+          ai.models.generateContent({
+            model,
+            contents,
+            config: {
+              systemInstruction: systemPrompt,
+              temperature: 0.85,
+              maxOutputTokens: 250
+            }
+          }),
+          new Promise(
+            (_, reject) => setTimeout(() => reject(new Error(`TIMEOUT:${model}`)), 3800)
+          )
+        ]);
+        const rawReply = response.text?.trim() || "Hey... I got a little distracted, what did you just say?";
         const reply = cleanAIReply(rawReply);
-        const extractedMemory = await this.extractMemoryGemini(ai, model, incomingMessage);
-        return { reply, extractedMemory };
+        return { reply, extractedMemory: void 0 };
       } catch (err) {
         lastError = err;
-        console.warn(`Gemini model ${model} failed, trying next candidate...`, err?.message || err);
+        console.warn(`Gemini model ${model} failed or timed out, trying next candidate...`, err?.message || err);
       }
     }
     console.error("All Gemini model attempts failed:", lastError);

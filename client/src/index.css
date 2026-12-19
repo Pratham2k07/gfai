@@ -12,6 +12,10 @@
   }
 }
 
+.font-editorial {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+}
+
 /* VELORA Signature Instagram Gradient System */
 .velora-gradient {
   background: linear-gradient(135deg, #4F5BD5 0%, #962FBF 28%, #D62976 56%, #FA7E1E 84%, #FEDA75 100%);
