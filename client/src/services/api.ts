@@ -92,22 +92,29 @@ export function saveSingleCharacterLocally(char: Character) {
   saveCharactersLocally(updated);
 }
 
+// One-time cleanup of stale pre-Supabase localStorage caches
+try {
+  if (typeof window !== 'undefined' && localStorage.getItem('onlyher_db_migrated_v1') !== '1') {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k === 'velora_saved_characters' || k.startsWith('velora_msgs_') || k.startsWith('velora_mems_'))) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+    localStorage.setItem('onlyher_db_migrated_v1', '1');
+  }
+} catch {}
+
 export async function fetchCharacters(): Promise<Character[]> {
   try {
     const res = await apiFetch(`${API_BASE}/characters`);
     if (res.ok) {
       const serverChars: Character[] = await res.json();
-      if (Array.isArray(serverChars) && serverChars.length > 0) {
-        // Merge with any locally created custom characters not yet on server
-        const localChars = getStoredCharacters();
-        const merged = [...serverChars];
-        for (const lc of localChars) {
-          if (!merged.some(sc => sc.id === lc.id)) {
-            merged.push(lc);
-          }
-        }
-        saveCharactersLocally(merged);
-        return merged;
+      if (Array.isArray(serverChars)) {
+        saveCharactersLocally(serverChars);
+        return serverChars;
       }
     }
   } catch (err) {
@@ -294,13 +301,10 @@ export async function fetchMessages(characterId: string): Promise<Message[]> {
     if (res.ok) {
       const serverMsgs = await res.json();
       if (Array.isArray(serverMsgs)) {
-        const merged = mergeMessageLists(localMsgs, serverMsgs);
-        if (merged.length > 0) {
-          try {
-            localStorage.setItem(`velora_msgs_${characterId}`, JSON.stringify(merged));
-          } catch {}
-        }
-        return merged;
+        try {
+          localStorage.setItem(`velora_msgs_${characterId}`, JSON.stringify(serverMsgs));
+        } catch {}
+        return serverMsgs;
       }
     }
   } catch {}
