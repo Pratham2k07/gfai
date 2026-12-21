@@ -1,6 +1,8 @@
+
 import { GoogleGenAI } from '@google/genai';
 import { Character, Memory, Message, AppSettings } from './types.js';
 import { buildSystemPrompt } from './promptBuilder.js';
+import { planConversation } from './conversationPlanner.js';
 
 export interface AIServiceResponse {
   reply: string;
@@ -45,7 +47,10 @@ export class AIService {
       throw err;
     }
 
-    const systemPrompt = buildSystemPrompt(character, memories, incomingMessage);
+    // Layer 1: Conversational Decision Layer (emotion, mode, listening state, message count, restraint)
+    const plan = planConversation(character, history, incomingMessage);
+    // Layer 2: Response Generation Layer
+    const systemPrompt = buildSystemPrompt(character, memories, incomingMessage, plan, history);
 
     let result: AIServiceResponse;
     if (settings.apiProvider === 'openai' || settings.apiProvider === 'groq' || settings.apiProvider === 'openrouter') {
@@ -118,7 +123,9 @@ export class AIService {
     });
 
     let lastError: any = null;
-    for (const model of modelsToTry) {
+    for (let i = 0; i < modelsToTry.length; i++) {
+      const model = modelsToTry[i];
+      const timeoutMs = i === modelsToTry.length - 1 ? 8000 : 4500;
       try {
         const response = await Promise.race([
           ai.models.generateContent({
@@ -131,14 +138,14 @@ export class AIService {
             }
           }),
           new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error(`TIMEOUT:${model}`)), 3800)
+            setTimeout(() => reject(new Error(`TIMEOUT:${model}`)), timeoutMs)
           )
         ]);
 
         const rawReply = response.text?.trim() || "Hey... I got a little distracted, what did you just say?";
         const reply = cleanAIReply(rawReply);
 
-        // Skip blocking memory extraction on the critical reply path so Instant replies return under 5s
+        // Skip blocking memory extraction on the critical reply path so Instant replies stay fast
         return { reply, extractedMemory: undefined };
       } catch (err: any) {
         lastError = err;
@@ -153,7 +160,9 @@ export class AIService {
       err.message = "The provided Gemini API key appears invalid or expired. Please check your key in Settings.";
       throw err;
     }
-    throw lastError;
+    const friendlyErr: any = new Error("She's taking a moment to reply right now — please try sending again in a few seconds.");
+    friendlyErr.code = "AI_BUSY";
+    throw friendlyErr;
   }
 
   /**

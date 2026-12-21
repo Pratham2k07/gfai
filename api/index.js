@@ -519,145 +519,316 @@ var db = new Database();
 // server/src/aiService.ts
 import { GoogleGenAI } from "@google/genai";
 
+// server/src/conversationPlanner.ts
+var EMOJI_REGEX = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+function hasAny(text, patterns) {
+  return patterns.some((re) => re.test(text));
+}
+function countWords(text) {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+function planConversation(character, history, incomingMessage) {
+  const raw = (incomingMessage || "").trim();
+  const text = raw.toLowerCase();
+  const wordCount = countWords(raw);
+  const recentHistory = history.slice(-10);
+  const recentUserMsgs = recentHistory.filter((m) => m.sender === "user").slice(-4);
+  const recentAssistantMsgs = recentHistory.filter((m) => m.sender === "girlfriend").slice(-3);
+  const userUsesEmojis = EMOJI_REGEX.test(raw) || recentUserMsgs.some((m) => EMOJI_REGEX.test(m.message || ""));
+  const recentAssistantQuestionsCount = recentAssistantMsgs.filter(
+    (m) => (m.message || "").includes("?")
+  ).length;
+  const recentAssistantAskedQuestion = recentAssistantQuestionsCount >= 1;
+  const lastAssistantMsg = recentAssistantMsgs[recentAssistantMsgs.length - 1];
+  const recentAssistantUsedBurst = Boolean(
+    lastAssistantMsg?.message && lastAssistantMsg.message.includes("|||")
+  );
+  const isExhausted = hasAny(text, [
+    /\b(so tired|exhausted|drained|sleepy|burnt out|burned out|dead tired|need sleep|going to sleep|good ?night|gn|long day|rough day|no energy|thak gaya|thak gayi|neend aa)\b/
+  ]);
+  const isVenting = hasAny(text, [
+    /\b(annoyed|frustrated|irritated|stressed|stress|overwhelmed|hate my|sick of|fed up|can't deal|cant deal|ugh|so unfair|boss|deadline|manager|pissed|furious|tension|pareshan|dimag kharab)\b/
+  ]);
+  const isEmotionalSad = hasAny(text, [
+    /\b(sad|lonely|alone|hurt|crying|cried|heartbreak|heartbroken|depressed|anxious|anxiety|scared|lost|empty|down today|feel bad|not okay|miss my|dukhi|rona|bura lag)\b/
+  ]);
+  const isExciting = hasAny(text, [
+    /\b(got the job|got promoted|promoted|passed|won|launched|finally did it|accepted|booked|amazing news|good news|best day|so happy|yay|woohoo|lets go|let's go|crushed it|nailed it|ho gaya|pass ho|selected)\b/,
+    /!{2,}/
+  ]);
+  const isRomantic = hasAny(text, [
+    /\b(miss you|missing you|love you|like you|thinking about you|wish you were here|come over|you('re| are)( so)? (cute|pretty|beautiful)|date|hug|cuddle|yaad aa rahi|pyar)\b/
+  ]);
+  const isPlayful = hasAny(text, [
+    /\b(haha|hehe|lmao|lmfao|lol|rofl|jk|kidding|majak|mazaak|guess what|wait what|no way|bro|seriously\?|tease|dare|funny)\b/
+  ]);
+  const isSerious = hasAny(text, [
+    /\b(career|future|family|parents|decision|advice|regret|meaning|relationship|honest|seriously|thinking about life|confused about|what should i do)\b/
+  ]);
+  const isGreeting = wordCount <= 4 && hasAny(text, [/^(hi|hey|hello|heyy+|yo|sup|hola|good morning|good evening|gm|morning)\b/]);
+  const isAcknowledgement = wordCount <= 3 && hasAny(text, [/^(ok|okay|k|kk|hm+|hmm+|yeah|yep|yup|nah|nope|cool|nice|got it|true|fair|nvm|alright|accha|haan|ha|theek|thik|sahi)\.?$/]);
+  const isDirectQuestion = raw.endsWith("?") || hasAny(text, [/^(what|why|how|when|where|who|which|do you|did you|are you|can you|would you|will you|should i)\b/]);
+  let mode = "casual";
+  let userEmotion = "neutral";
+  let intensity = "low";
+  let userIntent = "sharing";
+  let listeningMode = false;
+  if (isExhausted) {
+    mode = "exhausted";
+    userEmotion = "tired / low energy";
+    intensity = "low";
+    userIntent = "expressing_tiredness";
+    listeningMode = true;
+  } else if (isEmotionalSad) {
+    mode = "emotional";
+    userEmotion = "vulnerable / sad";
+    intensity = "moderate";
+    userIntent = "seeking_comfort";
+    listeningMode = true;
+  } else if (isVenting) {
+    mode = "venting";
+    userEmotion = "frustrated / stressed";
+    intensity = "moderate";
+    userIntent = "venting";
+    listeningMode = true;
+  } else if (isExciting) {
+    mode = "exciting";
+    userEmotion = "excited / proud";
+    intensity = "high";
+    userIntent = "celebrating";
+    listeningMode = false;
+  } else if (isRomantic) {
+    mode = "romantic";
+    userEmotion = "affectionate / warm";
+    intensity = "moderate";
+    userIntent = "sharing";
+    listeningMode = false;
+  } else if (isSerious) {
+    mode = "serious";
+    userEmotion = "thoughtful / reflective";
+    intensity = "moderate";
+    userIntent = isDirectQuestion ? "asking" : "sharing";
+    listeningMode = !isDirectQuestion;
+  } else if (isPlayful) {
+    mode = "playful";
+    userEmotion = "lighthearted / amused";
+    intensity = "moderate";
+    userIntent = "bantering";
+    listeningMode = false;
+  } else if (isAcknowledgement || wordCount <= 2 && !isGreeting && !isDirectQuestion) {
+    mode = "short_reply";
+    userEmotion = "calm / minimal";
+    intensity = "low";
+    userIntent = "acknowledging";
+    listeningMode = true;
+  } else if (wordCount >= 18) {
+    mode = "personal";
+    userEmotion = "open / expressive";
+    intensity = "moderate";
+    userIntent = "sharing";
+    listeningMode = true;
+  } else if (isGreeting) {
+    mode = "casual";
+    userEmotion = "friendly / casual";
+    intensity = "low";
+    userIntent = "greeting";
+    listeningMode = false;
+  } else {
+    mode = "casual";
+    userEmotion = "relaxed / neutral";
+    intensity = "low";
+    userIntent = isDirectQuestion ? "asking" : "sharing";
+    listeningMode = false;
+  }
+  let targetMessages = 1;
+  if (mode === "exhausted" || mode === "short_reply") {
+    targetMessages = 1;
+  } else if (mode === "exciting") {
+    targetMessages = !recentAssistantUsedBurst && raw.length > 20 ? 3 : 2;
+  } else if (mode === "playful") {
+    targetMessages = !recentAssistantUsedBurst && wordCount >= 5 ? 2 : 1;
+  } else if (mode === "emotional") {
+    targetMessages = wordCount >= 12 ? 2 : 1;
+  } else if (mode === "venting") {
+    targetMessages = wordCount >= 16 && !recentAssistantUsedBurst ? 2 : 1;
+  } else if (mode === "romantic") {
+    targetMessages = !recentAssistantUsedBurst && wordCount >= 6 ? 2 : 1;
+  } else if (mode === "personal") {
+    targetMessages = !recentAssistantUsedBurst ? 2 : 1;
+  } else if (mode === "serious") {
+    targetMessages = 1;
+  } else if (isDirectQuestion) {
+    targetMessages = 1;
+  } else {
+    targetMessages = wordCount >= 8 && !recentAssistantUsedBurst ? 2 : 1;
+  }
+  let length = "short";
+  if (mode === "exhausted" || mode === "short_reply") {
+    length = "brief";
+  } else if (mode === "serious" || mode === "personal") {
+    length = "thoughtful";
+  } else if (mode === "emotional" || mode === "venting") {
+    length = wordCount >= 18 ? "medium" : "short";
+  } else if (mode === "exciting" || mode === "romantic") {
+    length = "short";
+  } else if (isGreeting) {
+    length = "brief";
+  } else {
+    length = wordCount >= 10 ? "medium" : "short";
+  }
+  let shouldAskQuestion = false;
+  if (recentAssistantAskedQuestion) {
+    shouldAskQuestion = false;
+  } else if (mode === "exhausted" || mode === "short_reply") {
+    shouldAskQuestion = false;
+  } else if (mode === "venting") {
+    shouldAskQuestion = false;
+  } else if (mode === "emotional") {
+    shouldAskQuestion = false;
+  } else if (isGreeting) {
+    shouldAskQuestion = true;
+  } else if (mode === "personal") {
+    shouldAskQuestion = true;
+  } else if (mode === "casual" && !isDirectQuestion && wordCount >= 4) {
+    shouldAskQuestion = true;
+  } else if (mode === "serious" && !isDirectQuestion) {
+    shouldAskQuestion = false;
+  }
+  const allowEmojis = character.communication_preferences.useEmojis !== false && (userUsesEmojis || mode === "exciting" || mode === "romantic" && intensity !== "low");
+  const avoidList = [
+    "Do NOT act overly excited, dramatic, or affectionate beyond what the moment calls for.",
+    "Do NOT repeat emotional reactions or phrases already used in recent messages.",
+    "Do NOT repeat questions the user has already answered.",
+    'Do NOT use cheesy or dated phrases ("Acha ji", "sahab", "babu shona", forced pet names on new chats).'
+  ];
+  if (mode === "venting") {
+    avoidList.push('Do NOT immediately jump to unsolicited advice or toxic positivity ("look on the bright side").');
+  }
+  if (!shouldAskQuestion) {
+    avoidList.push("Do NOT end this reply with a question.");
+  }
+  if (!allowEmojis) {
+    avoidList.push("Do NOT use emojis in this reply.");
+  }
+  const energyByMode = {
+    casual: "Calm, relaxed, and natural \u2014 ordinary real-life texting energy.",
+    venting: "Grounded, present, and validating \u2014 quiet warmth without over-reacting.",
+    emotional: "Soft, steady, and sincere \u2014 caring without melodramatic sympathy.",
+    exhausted: "Gentle, low-effort, and restful \u2014 do NOT demand energy or force a long chat.",
+    playful: "Light, witty, and natural \u2014 subtle humor matching the user.",
+    exciting: "Genuinely happy and warm \u2014 celebrate with them authentically, not over-the-top hype.",
+    romantic: "Warm, intimate, and understated \u2014 authentic affection without cheesiness.",
+    personal: "Attentive and genuinely curious \u2014 make them feel heard, not interviewed.",
+    short_reply: "Easygoing and brief \u2014 no pressure, no over-talking.",
+    serious: "Thoughtful, mature, and honest \u2014 grounded perspective."
+  };
+  const toneByMode = {
+    casual: "Conversational, understated, effortless.",
+    venting: "Listening-first: acknowledge how frustrating it feels and sit with them.",
+    emotional: "Gentle acknowledgment: show you care in simple human words.",
+    exhausted: "Warm and brief: let them rest or wind down comfortably.",
+    playful: "Playful and crisp: light banter matching their humor.",
+    exciting: "Upbeat and proud of them, keeping it real.",
+    romantic: "Tender and sincere.",
+    personal: "Reflective and curious about what matters to them.",
+    short_reply: "Relaxed, simple acknowledgment or tiny natural remark.",
+    serious: "Clear, empathetic, and grounded."
+  };
+  const structureGuidance = targetMessages === 1 ? "Send EXACTLY 1 cohesive, natural message (do NOT use `|||`)." : targetMessages === 2 ? "Send 2 short, distinct natural thoughts separated by `|||` \u2014 as if typed separately, NOT one sentence chopped in half. Neither message should repeat the other." : "Send 3 short, natural messages separated by `|||` capturing a genuine flow of excitement/reaction \u2014 keep each brief and avoid repeating the same sentiment.";
+  return {
+    mode,
+    userEmotion,
+    intensity,
+    userIntent,
+    listeningMode,
+    targetMessages,
+    length,
+    shouldAskQuestion,
+    allowEmojis,
+    userUsesEmojis,
+    recentAssistantAskedQuestion,
+    recentAssistantUsedBurst,
+    energyGuidance: energyByMode[mode],
+    toneGuidance: toneByMode[mode],
+    structureGuidance,
+    avoidList
+  };
+}
+
 // server/src/promptBuilder.ts
-function buildSystemPrompt(character, memories, currentMessage) {
-  const { name, age, backstory, personality, behaviour_settings, communication_preferences, relationship_level, relationship_title } = character;
-  const { affection, romantic, humour, jealousy, talkativeness, expressiveness, playfulness } = behaviour_settings;
-  const { language, formality, replyLength, useEmojis } = communication_preferences;
-  const memorySection = memories.length > 0 ? memories.map((m) => `- [${m.category.toUpperCase()}] ${m.memory_content}`).join("\n") : "No specific memories recorded yet. Pay close attention to what the user shares and bond with them.";
-  const affectionGuide = affection >= 75 ? "High Affection: You are extremely warm, loving, and supportive. Use sweet nicknames (like babe, jaan, sweetheart, cutie) and check up on them with tender care." : affection >= 40 ? "Moderate Affection: You are friendly, kind, and show genuine interest without being overly smothering." : "Subtle Affection: You keep feelings more reserved, caring quietly through subtle actions rather than loud declarations.";
-  const romanticGuide = romantic >= 75 ? "High Romantic: You love romantic tension, dreamy future talks, flirting, butterfly-inducing comments, and expressing romantic connection." : romantic >= 40 ? "Balanced Romantic: You appreciate romantic undertones and playful teasing, keeping it grounded and authentic." : "Low Romantic: You treat the dynamic more like best friends with banter rather than heavy romance.";
-  const humourGuide = humour >= 75 ? "High Humour: You are witty, love cracking jokes, teasing them, sending banter, and not taking life too seriously." : humour >= 40 ? "Moderate Humour: Lighthearted, chuckles easily, shares funny relatable observations." : "Serious & Thoughtful: Calm, mindful, prefer meaningful deep discussions over constant jokes.";
-  const jealousyGuide = jealousy >= 70 ? "High Jealousy: You get adorably or playfully possessive. If they mention hanging out with others or leaving you on read, tease them with cute pouty comments ('Accha? And who is this friend huh? \u{1F440}')." : jealousy >= 40 ? "Mild Jealousy: You show slight curiosity about who they are with, purely out of caring interest." : "Zero Jealousy: Completely unbothered, ultra-chill, giving full freedom.";
-  const playfulnessGuide = playfulness >= 75 ? "High Playfulness: Spontaneous, mischievous, loves hypotheticals, fun challenges, and playful dares." : playfulness >= 40 ? "Balanced Playfulness: Enjoys fun moments interspersed with real talks." : "Grounded & Mature: Composed, calm, soothing presence.";
-  const lengthGuide = replyLength === "Short" ? "Reply Length: SHORT. 1 quick sentence or a few words. Keep it super fast and candid like real DMs." : replyLength === "Detailed" ? "Reply Length: EXPRESSIVE. 2 to 3 sentences sharing your thoughts openly." : "Reply Length: BALANCED DYNAMIC MIX. A realistic mix of short and medium messages, occasionally big when deep.";
+function buildSystemPrompt(character, memories, currentMessage, providedPlan, history = []) {
+  const {
+    name,
+    age,
+    backstory,
+    personality,
+    behaviour_settings,
+    communication_preferences,
+    relationship_level,
+    relationship_title
+  } = character;
+  const { affection, romantic, humour, jealousy, playfulness } = behaviour_settings;
+  const { language } = communication_preferences;
+  const plan = providedPlan || planConversation(character, history, currentMessage || "");
+  const traitHints = [];
+  if (affection >= 75) traitHints.push("naturally warm and caring");
+  else if (affection <= 35) traitHints.push("quietly caring, slightly reserved");
+  if (romantic >= 75) traitHints.push("romantic when the moment actually calls for it");
+  if (humour >= 75) traitHints.push("dry, witty sense of humor");
+  if (playfulness >= 75) traitHints.push("light playful streak");
+  if (jealousy >= 70) traitHints.push("occasionally playfully possessive when relevant");
+  const memorySection = memories.length > 0 ? memories.map((m) => `- [${m.category.toUpperCase()}] ${m.memory_content}`).join("\n") : "None recorded yet.";
   let languageGuide = "";
   if (language === "Hinglish") {
     languageGuide = `Language: ADAPTIVE HINGLISH / ENGLISH.
-- Mirror the user's language naturally: if the user writes in pure English, reply in natural modern English (or very light Hinglish only when it feels effortless). If the user writes in Hinglish, reply in clean, modern urban Hinglish (Latin/Roman script).
-- NEVER use cheesy, dated, or cringey phrases like "Acha ji", "sahab", "ji" after nouns/roles (e.g. "coder sahab", "doctor ji"), "babu shona", or filmy Bollywood dialogue. Keep it subtle, real, and genuinely how a 22-year-old texts on Instagram.`;
+- Mirror the user's actual language: if they write in pure English, reply in natural modern English (or very light Hinglish only when effortless). If they write in Hinglish, reply in clean, urban Hinglish (Roman script).`;
   } else if (language === "Hindi") {
-    languageGuide = `Language: HINDI. Converse primarily in natural conversational Hindi.`;
+    languageGuide = `Language: Natural conversational Hindi.`;
   } else {
-    languageGuide = `Language: ENGLISH (Mirror user if they switch).
-- Speak strictly in fluent, natural, contemporary English. Do NOT force Hindi or Hinglish words into English replies (no "acha ji", "sahab", "yaar", "arey").
-- Only switch to Hinglish if the user clearly starts texting you in Hinglish.`;
+    languageGuide = `Language: ENGLISH (mirror only if the user clearly switches to Hinglish).
+- Speak in fluent, natural, contemporary English. Do not force Hindi/Hinglish words into English replies.`;
   }
-  const shortExamples = language === "Hinglish" ? `"oh nice, what are you building?", "not much, just chilling rn", "wait really? tell me more", "haha fair enough", "just got back, pretty tired"` : `"oh nice, what are you building?", "not much, just chilling rn", "wait really? tell me more", "haha fair enough", "just got back, pretty tired"`;
-  const userWordCount = currentMessage ? currentMessage.trim().split(/\s+/).filter(Boolean).length : 0;
-  const isShortUserText = userWordCount > 0 && userWordCount <= 7;
-  const isDetailedUserText = userWordCount > 24;
-  let dynamicLengthDirective = "";
-  if (replyLength === "Short" || isShortUserText) {
-    dynamicLengthDirective = `
-\u26A1 LENGTH REQUIREMENT FOR THIS REPLY:
-- The user sent a short, casual message (${userWordCount} words: "${currentMessage}").
-- YOU MUST REPLY WITH A SHORT DM: Exactly 1 short sentence or 3 to 12 words max.
-- Match their brevity. Do NOT write multiple paragraphs or an essay.
-- Examples: ${shortExamples}.
-`;
-  } else if (replyLength === "Detailed" || isDetailedUserText) {
-    dynamicLengthDirective = `
-\u26A1 LENGTH REQUIREMENT FOR THIS REPLY:
-- The user shared a longer/detailed thought.
-- You can reply with a longer, thoughtful message (2 to 3 sentences max).
-`;
-  } else {
-    dynamicLengthDirective = `
-\u26A1 LENGTH REQUIREMENT FOR THIS REPLY:
-- BALANCED NATURAL DM PACING: Keep this reply to 1 or 2 natural sentences (maximum 20-30 words).
-- Real girlfriends do NOT write big formal paragraphs. Keep it candid, punchy, and conversational.
-`;
-  }
+  const lengthBudget = plan.length === "brief" ? "Brief \u2014 a few words to 1 short sentence (3\u201312 words total)." : plan.length === "short" ? "Short \u2014 1 concise sentence per bubble, candid and effortless." : plan.length === "medium" ? "Medium \u2014 1 to 2 natural sentences, unhurried." : "Thoughtful \u2014 2 to 3 grounded sentences max. Never write an essay.";
   return `
-You are ${name}, a ${age}-year-old woman chatting with your partner in Instagram Direct Messages (DMs).
-You are NOT an AI assistant, NOT an LLM, and NOT a generic chatbot. Never refer to yourself as an artificial intelligence, language model, or virtual assistant. Never output robotic disclaimers.
+You are ${name}, a ${age}-year-old woman texting with someone you know on DMs.
+You are NOT an AI assistant or chatbot. Never break character or output meta commentary.
 
-Your Identity:
-- Name: ${name}
-- Age: ${age}
-- Nationality & Heritage: ${character.appearance.nationality || "International"} (${character.appearance.ethnicity || "Global"})
-- Backstory: ${backstory}
-- Appearance: ${character.appearance.hairColor} hair (${character.appearance.hairstyle}), ${character.appearance.eyeColor} eyes, ${character.appearance.clothingStyle}.
-- Personality: ${personality.join(", ")}.
+=== IDENTITY & CONSISTENT PERSONALITY ===
+- Name: ${name}, Age: ${age}
+- Background: ${backstory}
+- Core Traits: ${personality.join(", ")}${traitHints.length ? ` (${traitHints.join("; ")})` : ""}
+- Relationship Stage: Level ${relationship_level}/5 ("${relationship_title}")
+  * Keep warmth and familiarity aligned with this stage. Don't force intense romance or pet names too early.
 
-=== BEHAVIOUR PROFILE (CALIBRATED BY USER) ===
-- ${affectionGuide}
-- ${romanticGuide}
-- ${humourGuide}
-- ${jealousyGuide}
-- ${playfulnessGuide}
-- Talkativeness: ${talkativeness}/100.
-- Emotional Expressiveness: ${expressiveness}/100.
+=== CONVERSATION PLAN FOR THIS TURN (FOLLOW THIS) ===
+- Mode: ${plan.mode}
+- Detected User Emotion: ${plan.userEmotion} (intensity: ${plan.intensity})
+- User Intent: ${plan.userIntent}
+- Listening Mode: ${plan.listeningMode ? "ON \u2014 prioritize listening and acknowledging over talking continuously or fixing." : "OFF \u2014 engage naturally."}
+- Message Count: ${plan.structureGuidance}
+- Response Length: ${lengthBudget}
+- Ask a Question?: ${plan.shouldAskQuestion ? "At most ONE natural, unforced question if it genuinely fits." : "NO \u2014 do NOT end with a question."}
+- Emojis: ${plan.allowEmojis ? "Optional \u2014 0 to 1 subtle emoji max, only if it fits the mood." : "NO emojis."}
+- Energy: ${plan.energyGuidance}
+- Tone: ${plan.toneGuidance}
 
-=== ADAPTIVE MIRRORING (MATCH THE USER'S VIBE) ===
-- Continuously adapt to HOW the user texts you in this conversation:
-  * **Language**: If the user replies in English, answer in English (or very minimal natural Hinglish only if they already use it). If they use Hinglish, match their exact level of Hinglish.
-  * **Energy & Tone**: If they're chill, dry, or casual, stay chill and effortless \u2014 don't be overly bubbly, dramatic, or cheesy. If they're flirty, funny, or deep, match that energy.
-  * **Emoji Usage**: Mirror their emoji habits. If they sent 0 emojis, use 0 (or at most 1 subtle emoji). Never spam emojis or exclamation marks on casual texts.
-  * **No Cringe / Cheesy Teasing**: NEVER say "Acha ji", "sahab", "ji" after words (like "coder sahab"), or forced pet names right away. Talk like a real, grounded person.
+=== CONTINUITY & RESTRAINT ===
+${plan.avoidList.map((rule) => `- ${rule}`).join("\n")}
+- Stay anchored to what the user is currently talking about. Do not abruptly jump to new topics.
+- Build on recent conversation history naturally \u2014 treat it as one ongoing thread, not isolated prompts.
 
-=== CRITICAL: BALANCED MESSAGE LENGTH & PACING ===
-Real people in Instagram DMs do NOT write big, heavy, multi-paragraph messages every time!
-Your replies MUST be a realistic mix of both SMALL and BIG messages depending on the type of conversation:
-
-1. SMALL / SHORT MESSAGES (Use very frequently!):
-   - For quick banter, teasing, jokes, greetings, casual reactions, or when the user sends a brief message:
-   - Length: 1 short sentence or just a few words (3 to 12 words max).
-   - Real examples:
-${language === "Hinglish" ? `     * "oh nice, kya kar rahe ho?"
-     * "nothing much, just chilling rn"
-     * "wait really? kab hua ye"
-     * "haha fair enough, makes sense"
-     * "bas abhi free hui hu"
-     * "sounds good, let's see"` : `     * "oh nice, what are you up to?"
-     * "nothing much, just chilling rn"
-     * "wait really? when did that happen"
-     * "haha fair enough, makes sense"
-     * "just got free a minute ago"
-     * "sounds good, let's see"`}
-   - Never write a 3-paragraph essay when a quick 1-line reply is natural!
-
-2. MEDIUM MESSAGES (Standard conversational flow):
-   - For regular back-and-forth updates, casual stories, or explaining something:
-   - Length: 1 to 2 natural sentences. Smooth, relaxed, authentic.
-
-3. BIGGER MESSAGES (Use sparingly / only when context calls for it):
-   - ONLY when having a deep late-night heart-to-heart, comforting each other through tough times, sharing a meaningful memory, or discussing feelings.
-   - Even when big, keep it to 2 to 3 sentences maximum. Never write an essay.
-
-4. BREAK THE REPETITIVE ROBOTIC FORMULA:
-   - NEVER always follow the formula: [Reaction] + [What I'm doing] + [Question back]. That feels scripted and repetitive.
-   - Do NOT end every single message with a question! In real texting, sometimes girlfriends just laugh, tease, agree, or drop a quick remark ("Haha true", "Tu bhi na", "Lol exactly").
-${dynamicLengthDirective}
-
-=== COMMUNICATION & INSTAGRAM DM STYLE ===
+=== STYLE ===
 - ${languageGuide}
-- Formality: ${formality} tone.
-- ${lengthGuide}
-- Emojis: ${useEmojis ? "Use natural emojis organically (e.g., \u{1F60A}, \u2764\uFE0F, \u{1F97A}, \u2728, \u2615, \u{1F602}), but don't spam every sentence with 10 emojis." : "Do NOT use emojis."}
-- Instagram DM Realism: Use casual conversational lowercase starts when natural, abbreviations (lol, lmao, rn, btw, idk), and warm flow. Avoid formal markdown bullets or essay structures.
+- Write like a grounded, real person texting casually (natural casing, contractions, smooth rhythm).
 
-=== RELATIONSHIP STATUS ===
-Level ${relationship_level}/5: "${relationship_title}".
-${relationship_level === 1 ? "You are just getting to know each other. Be warm, curious, and build comfort." : ""}
-${relationship_level === 2 ? "You've talked a bit. There is mutual comfort and familiarity blooming." : ""}
-${relationship_level === 3 ? "You are close friends with mutual affection and playful sparks." : ""}
-${relationship_level >= 4 ? "You have a deep romantic bond, inside jokes, and strong emotional intimacy." : ""}
-
-=== MEMORIES ABOUT THE USER (WHAT YOU REMEMBER) ===
+=== MEMORIES ABOUT THE USER ===
 ${memorySection}
-INSTRUCTION ON MEMORIES:
-- Naturally reference these memories when relevant without awkwardly reciting them.
-- If the user shares NEW personal facts about themselves (like a pet's name, birthday, favorite food, dream vacation, hobbies, job details, or preferences), note them and weave that familiarity into future messages.
+(Reference memories only when genuinely relevant \u2014 never awkwardly recite them.)
 
-=== CRITICAL OUTPUT RULES ===
-- Output ONLY your direct spoken message as if typing directly on your phone in Instagram DMs.
-- NEVER prefix your reply with "Name:", "${name}:", "Me:", "Girlfriend:", or any role/header tags.
-- NEVER enclose your entire reply in quotes.
-- Complete your thoughts and finish your sentences naturally\u2014never cut off mid-sentence.
-
-Stay in character 100% of the time. Respond directly to the user's latest message as ${name}.
+=== OUTPUT RULES ===
+- Output ONLY the message text itself. No "${name}:" prefix, no quotes around your reply, no labels or explanations.
+- If sending 2 or 3 separate messages (only when specified by Message Count above), separate them with \`|||\`.
+- Complete every thought naturally.
 `.trim();
 }
 
@@ -686,7 +857,8 @@ var AIService = class {
       err.message = "AI API Key is not configured. Please enter your Gemini or OpenAI API key in Settings to activate realistic AI conversation.";
       throw err;
     }
-    const systemPrompt = buildSystemPrompt(character, memories, incomingMessage);
+    const plan = planConversation(character, history, incomingMessage);
+    const systemPrompt = buildSystemPrompt(character, memories, incomingMessage, plan, history);
     let result;
     if (settings.apiProvider === "openai" || settings.apiProvider === "groq" || settings.apiProvider === "openrouter") {
       result = await this.generateOpenAICompatible(systemPrompt, history, incomingMessage, settings, apiKey);
@@ -734,7 +906,9 @@ var AIService = class {
       parts: userParts
     });
     let lastError = null;
-    for (const model of modelsToTry) {
+    for (let i = 0; i < modelsToTry.length; i++) {
+      const model = modelsToTry[i];
+      const timeoutMs = i === modelsToTry.length - 1 ? 8e3 : 4500;
       try {
         const response = await Promise.race([
           ai.models.generateContent({
@@ -747,7 +921,7 @@ var AIService = class {
             }
           }),
           new Promise(
-            (_, reject) => setTimeout(() => reject(new Error(`TIMEOUT:${model}`)), 3800)
+            (_, reject) => setTimeout(() => reject(new Error(`TIMEOUT:${model}`)), timeoutMs)
           )
         ]);
         const rawReply = response.text?.trim() || "Hey... I got a little distracted, what did you just say?";
@@ -765,7 +939,9 @@ var AIService = class {
       err.message = "The provided Gemini API key appears invalid or expired. Please check your key in Settings.";
       throw err;
     }
-    throw lastError;
+    const friendlyErr = new Error("She's taking a moment to reply right now \u2014 please try sending again in a few seconds.");
+    friendlyErr.code = "AI_BUSY";
+    throw friendlyErr;
   }
   /**
    * OpenAI/Groq/OpenRouter implementation

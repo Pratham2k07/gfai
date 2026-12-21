@@ -450,17 +450,59 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
         const typingWindow = response.pendingReply.seenTypingSeconds || 6;
         setIsTyping(response.pendingReply.remainingSeconds <= typingWindow && response.pendingReply.remainingSeconds > 0);
       } else if (response.aiMessage) {
-        // Instant response (delays disabled or 0 delay)
-        setMessagesMap(prev => {
-          const filtered = (prev[activeCharacter.id] || []).filter(m => m.id !== tempUserMsg.id);
-          return {
-            ...prev,
-            [activeCharacter.id]: [...filtered, response.userMessage, response.aiMessage!]
-          };
-        });
+        // Instant response — stream multi-bubble (|||) bursts like an excited real GF texting
+        const rawText = response.aiMessage.message || '';
+        const burstParts = rawText.split('|||').map(s => s.trim()).filter(Boolean);
+        const aiMsgBase = response.aiMessage;
 
-        soundFX.playReceived();
-        setIsTyping(false);
+        if (burstParts.length > 1) {
+          const firstBubble: Message = {
+            ...aiMsgBase,
+            id: `${aiMsgBase.id}-b0`,
+            message: burstParts[0]
+          };
+          setMessagesMap(prev => {
+            const filtered = (prev[activeCharacter.id] || []).filter(m => m.id !== tempUserMsg.id);
+            return {
+              ...prev,
+              [activeCharacter.id]: [...filtered, response.userMessage, firstBubble]
+            };
+          });
+          soundFX.playReceived();
+
+          const charIdForBurst = activeCharacter.id;
+          for (let i = 1; i < burstParts.length; i++) {
+            setIsTyping(true);
+            const pauseMs = Math.min(1300, Math.max(650, burstParts[i].length * 22));
+            await new Promise(resolve => setTimeout(resolve, pauseMs));
+            const nextBubble: Message = {
+              ...aiMsgBase,
+              id: `${aiMsgBase.id}-b${i}`,
+              message: burstParts[i],
+              timestamp: new Date().toISOString()
+            };
+            setMessagesMap(prev => {
+              const existing = prev[charIdForBurst] || [];
+              if (existing.some(m => m.id === nextBubble.id)) return prev;
+              return {
+                ...prev,
+                [charIdForBurst]: [...existing, nextBubble]
+              };
+            });
+            soundFX.playReceived();
+          }
+          setIsTyping(false);
+        } else {
+          setMessagesMap(prev => {
+            const filtered = (prev[activeCharacter.id] || []).filter(m => m.id !== tempUserMsg.id);
+            return {
+              ...prev,
+              [activeCharacter.id]: [...filtered, response.userMessage, aiMsgBase]
+            };
+          });
+          soundFX.playReceived();
+          setIsTyping(false);
+        }
 
         if (response.newMemory) {
           setMemoriesMap(prev => ({
@@ -492,7 +534,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       if (err.code === 'NO_API_KEY' || err.code === 'INVALID_API_KEY') {
         setApiKeyError(err.message);
       } else {
-        alert(err.message || 'Error communicating with AI service');
+        setApiKeyError(err.message || 'She took too long to reply — please try sending again.');
       }
       setIsTyping(false);
     }
@@ -585,11 +627,50 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       }));
       soundFX.playReceived();
     } catch (err: any) {
-      alert(err.message || 'Failed to trigger message');
+      setApiKeyError(err.message || 'She took too long to reply — please try again.');
     } finally {
       setIsTyping(false);
     }
   };
+
+  // Automatic natural follow-up: if the user stays quiet for ~90s after her last message,
+  // send ONE spontaneous check-in (never spams back-to-back).
+  const autoFollowUpSentForRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeCharacter || activeCharacter.proactive_enabled === false || isTyping || activePendingReply) return;
+    const msgs = messagesMap[activeCharacter.id] || [];
+    if (msgs.length === 0) return;
+    const lastMsg = msgs[msgs.length - 1];
+    if (lastMsg.sender !== 'girlfriend') {
+      autoFollowUpSentForRef.current = null;
+      return;
+    }
+    const marker = `${activeCharacter.id}:${lastMsg.id}`;
+    if (autoFollowUpSentForRef.current === marker) return;
+
+    const timer = window.setTimeout(async () => {
+      autoFollowUpSentForRef.current = marker;
+      try {
+        setIsTyping(true);
+        const newMsg = await triggerProactiveMessage(activeCharacter.id);
+        setMessagesMap(prev => {
+          const existing = prev[activeCharacter.id] || [];
+          if (existing.some(m => m.id === newMsg.id)) return prev;
+          return {
+            ...prev,
+            [activeCharacter.id]: [...existing, newMsg]
+          };
+        });
+        soundFX.playReceived();
+      } catch {
+        // Silent fail so idle check-in never shows disruptive error banners
+      } finally {
+        setIsTyping(false);
+      }
+    }, 45_000);
+
+    return () => window.clearTimeout(timer);
+  }, [activeCharacter?.id, activeCharacter?.proactive_enabled, messagesMap, isTyping, activePendingReply]);
 
   const handleClearChat = async () => {
     if (!activeCharacter) return;
@@ -616,7 +697,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   };
 
   return (
-    <div className={`h-screen w-screen overflow-hidden flex transition-colors ${theme === 'dark' ? 'bg-black text-white' : 'bg-white text-black'
+    <div className={`font-nav h-screen w-screen overflow-hidden flex transition-colors ${theme === 'dark' ? 'bg-black text-white' : 'bg-white text-black'
       }`}>
       {/* Instagram Direct Left Inbox Sidebar */}
       <div className={`${mobileShowChat ? 'hidden md:flex' : 'flex'} w-full md:w-80 lg:w-96 flex-shrink-0 h-full`}>
@@ -673,8 +754,22 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             {/* Direct Message Feed */}
             <div className={`flex-1 overflow-y-auto p-4 sm:p-6 select-none ${theme === 'dark' ? 'bg-black' : 'bg-white'
               }`}>
-              {/* Messages List */}
-              {dedupeMessages(currentMessages).map((msg, idx, arr) => {
+              {/* Messages List (expands ||| burst replies into separate DM bubbles) */}
+              {dedupeMessages(currentMessages)
+                .flatMap((msg) => {
+                  if (msg.sender === 'girlfriend' && msg.message && msg.message.includes('|||')) {
+                    const parts = msg.message.split('|||').map(s => s.trim()).filter(Boolean);
+                    if (parts.length > 1) {
+                      return parts.map((text, pIdx) => ({
+                        ...msg,
+                        id: `${msg.id}-p${pIdx}`,
+                        message: text
+                      }));
+                    }
+                  }
+                  return [msg];
+                })
+                .map((msg, idx, arr) => {
                 const isLatest = idx === arr.length - 1 && msg.sender === 'user';
                 const isSeen = isLatest && Boolean(activePendingReply?.isSeen || msg.status === 'read' || msg.status === 'seen');
 
