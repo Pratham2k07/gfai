@@ -30,8 +30,9 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', '"Outfit"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
-        display: ['"Outfit"', '"Plus Jakarta Sans"', '-apple-system', 'sans-serif'],
+        sans: ['"Cormorant Garamond"', 'Georgia', '"Times New Roman"', 'serif'],
+        display: ['"Cormorant Garamond"', 'Georgia', '"Times New Roman"', 'serif'],
+        nav: ['"Manrope"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
       },
       animation: {
         'pop': 'pop 0.15s ease-out',
