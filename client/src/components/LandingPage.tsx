@@ -58,7 +58,7 @@ const FEATURED_COMPANIONS = [
     nationality: 'French',
     flag: '🇫🇷',
     location: 'Lyon, France',
-    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=900&q=85',
+    avatar: '/chloe-avatar.jpg',
     archetype: 'The Romantic Curator',
     quote: 'Bonjour! Tell me something that made your heart skip today ✨',
     status: 'Active 5m ago',
@@ -74,7 +74,7 @@ const FEATURED_COMPANIONS = [
     nationality: 'Indian',
     flag: '🇮🇳',
     location: 'Mumbai, India',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=85',
+    avatar: '/aanya-avatar.jpg',
     archetype: 'The Empathetic Soul',
     quote: "You've been grinding non-stop. Don't forget to eat something good, okay? 💕",
     status: 'Online now',
@@ -107,7 +107,7 @@ const CUSTOMIZER_PRESETS = [
     name: 'Aanya Sharma',
     handle: 'aanya.sharma',
     personaTitle: 'The Caring One',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=85',
+    avatar: '/aanya-avatar.jpg',
     skinTone: 'Wheatish / Warm Honey',
     skinToneHex: '#c68b59',
     hairColor: 'Dark Chestnut',
@@ -125,7 +125,7 @@ const CUSTOMIZER_PRESETS = [
     name: 'Chloe Dubois',
     handle: 'chloe.in.lyon',
     personaTitle: 'The Romantic',
-    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=900&q=85',
+    avatar: '/chloe-avatar.jpg',
     skinTone: 'Fair / Light Rosy',
     skinToneHex: '#fde7d9',
     hairColor: 'Honey Blonde',
@@ -243,6 +243,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Auto-advance the 4 companion slideshow cards every 3.5 seconds
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setDeckIndex((prev) => (prev + 1) % FEATURED_COMPANIONS.length);
+    }, 3500);
+    return () => clearInterval(timer);
   }, []);
 
   const activePreset = CUSTOMIZER_PRESETS[activePresetIndex];
@@ -565,26 +573,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Tap. Match.<br />Start talking.
               </h2>
               <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-md mx-auto lg:mx-0">
-                Try swiping through sample companions below — or design one completely from scratch with her exact look, language, and personality.
+                Meet our four companions — choose one, customize her nature and language, and start chatting in seconds.
               </p>
-
-              {/* Quick preview list */}
-              <div className="flex flex-wrap justify-center lg:justify-start gap-2 pt-2">
-                {FEATURED_COMPANIONS.map((c, idx) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setDeckIndex(idx)}
-                    className={`inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-xs font-semibold border transition-all ${idx === deckIndex % FEATURED_COMPANIONS.length
-                      ? 'bg-[#FF3875]/15 border-[#FF5C8A]/60 text-white'
-                      : 'bg-white/[0.04] border-white/[0.08] text-zinc-400 hover:text-white'
-                      }`}
-                  >
-                    <img src={c.avatar} alt={c.name} className="w-6 h-6 rounded-full object-cover" />
-                    <span>{c.name.split(' ')[0]}</span>
-                  </button>
-                ))}
-              </div>
             </div>
 
             {/* Right: Interactive Layered Swipe Card Deck */}
@@ -651,20 +641,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         </div>
                       )}
 
-                      {/* Top pills */}
+                      {/* Top status pill */}
                       <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-black/55 backdrop-blur-md border border-white/15 text-white">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                           {current.status}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => playVoiceGreeting(current.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-semibold bg-black/55 hover:bg-[#FF3875] backdrop-blur-md border border-white/15 text-white transition-colors"
-                        >
-                          {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                          <span>{current.voiceNoteDuration}</span>
-                        </button>
                       </div>
 
                       {/* Card details */}
