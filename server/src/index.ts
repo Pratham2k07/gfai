@@ -123,7 +123,7 @@ app.post('/api/auth/google', async (req: Request, res: Response) => {
     }
     const payload: any = await verifyRes.json();
 
-    const expectedClientId = process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID;
+    const expectedClientId = (process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || '').trim();
     if (expectedClientId && payload.aud !== expectedClientId) {
       return res.status(401).json({ error: 'Google token audience mismatch.' });
     }

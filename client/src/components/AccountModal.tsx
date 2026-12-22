@@ -30,7 +30,9 @@ declare global {
   }
 }
 
-const GOOGLE_CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_ID =
+  ((import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '').trim() ||
+  '238379902071-rbnll48s5ipt8pvrd4iq1gm4gnqkk4gl.apps.googleusercontent.com';
 
 interface AccountModalProps {
   isOpen: boolean;
@@ -162,7 +164,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none animate-fade-in">
       <div 
-        className="w-full max-w-lg bg-[#0c0c0e] border border-white/[0.12] rounded-[32px] overflow-hidden shadow-[0_25px_70px_rgba(0,0,0,0.85)] relative flex flex-col max-h-[92vh]"
+        className="font-nav w-full max-w-lg bg-[#0c0c0e] border border-white/[0.12] rounded-[32px] overflow-hidden shadow-[0_25px_70px_rgba(0,0,0,0.85)] relative flex flex-col max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Subtle Ambient Background Gradient Glow */}
