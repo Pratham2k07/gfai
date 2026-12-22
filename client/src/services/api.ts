@@ -64,6 +64,18 @@ export async function loginAccount(payload: { email: string; password: string })
   return data;
 }
 
+export async function googleAuth(credential: string): Promise<{ user: User; token: string; isNewUser: boolean }> {
+  const res = await apiFetch(`${API_BASE}/auth/google`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ credential })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Google authentication failed');
+  if (data.token) setAuthToken(data.token);
+  return data;
+}
+
 export function logoutAccount() {
   setAuthToken(null);
 }

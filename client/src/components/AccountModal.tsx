@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   User as UserIcon, 
@@ -22,7 +22,15 @@ import {
 } from 'lucide-react';
 import { User, Character } from '../types';
 import { soundFX } from '../utils/audio';
-import { signupAccount, loginAccount } from '../services/api';
+import { signupAccount, loginAccount, googleAuth } from '../services/api';
+
+declare global {
+  interface Window {
+    google?: any;
+  }
+}
+
+const GOOGLE_CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '';
 
 interface AccountModalProps {
   isOpen: boolean;
@@ -51,7 +59,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   theme,
   onToggleTheme
 }) => {
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const [nameInput, setNameInput] = useState('');
   const [handleInput, setHandleInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
@@ -60,8 +69,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [authLoading, setAuthLoading] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
-
-  if (!isOpen) return null;
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
@@ -102,6 +109,55 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   };
 
   const showAuthView = !currentUser || isSwitching;
+
+  useEffect(() => {
+    if (!isOpen || !showAuthView || !GOOGLE_CLIENT_ID || !googleBtnRef.current) return;
+
+    const initGoogle = () => {
+      if (!window.google?.accounts?.id || !googleBtnRef.current) return false;
+      try {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: async (response: { credential?: string }) => {
+            if (!response?.credential) return;
+            setAuthError(null);
+            setAuthLoading(true);
+            try {
+              const res = await googleAuth(response.credential);
+              if (res.isNewUser) soundFX.playSent();
+              else soundFX.playReceived();
+              setIsSwitching(false);
+              onLogin({ ...res.user, isNewUser: res.isNewUser }, res.isNewUser);
+            } catch (err: any) {
+              setAuthError(err.message || 'Google sign-in failed.');
+            } finally {
+              setAuthLoading(false);
+            }
+          }
+        });
+        googleBtnRef.current.innerHTML = '';
+        window.google.accounts.id.renderButton(googleBtnRef.current, {
+          theme: 'filled_black',
+          size: 'large',
+          shape: 'pill',
+          width: 360,
+          text: 'continue_with'
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    if (!initGoogle()) {
+      const interval = window.setInterval(() => {
+        if (initGoogle()) window.clearInterval(interval);
+      }, 300);
+      return () => window.clearInterval(interval);
+    }
+  }, [isOpen, showAuthView, onLogin]);
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none animate-fade-in">
@@ -160,6 +216,23 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     ? 'Log in to continue your private conversations with your AI companions.'
                     : 'Create your account to design and chat with custom virtual companions.'}
                 </p>
+              </div>
+
+              {/* Google Sign-In / Sign-Up (Auto-login if Gmail exists, else auto-create) */}
+              <div className="space-y-3">
+                {GOOGLE_CLIENT_ID ? (
+                  <div className="flex justify-center min-h-[44px]" ref={googleBtnRef} />
+                ) : (
+                  <div className="w-full py-2.5 px-4 rounded-2xl bg-white/[0.04] border border-white/[0.1] text-center text-[11px] text-zinc-400">
+                    Google Sign-In ready — add <span className="text-zinc-200 font-mono">VITE_GOOGLE_CLIENT_ID</span> to activate.
+                  </div>
+                )}
+
+                <div className="flex items-center gap-3 text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                  <span className="flex-1 h-px bg-white/[0.08]" />
+                  <span>or continue with email</span>
+                  <span className="flex-1 h-px bg-white/[0.08]" />
+                </div>
               </div>
 
               {/* Tab Switcher */}

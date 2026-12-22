@@ -1461,6 +1461,49 @@ app.post("/api/auth/signup", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+app.post("/api/auth/google", async (req, res) => {
+  try {
+    const { credential } = req.body || {};
+    if (!credential || typeof credential !== "string") {
+      return res.status(400).json({ error: "Google ID token credential is required." });
+    }
+    const verifyRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+    );
+    if (!verifyRes.ok) {
+      return res.status(401).json({ error: "Invalid or expired Google sign-in token." });
+    }
+    const payload = await verifyRes.json();
+    const expectedClientId = process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID;
+    if (expectedClientId && payload.aud !== expectedClientId) {
+      return res.status(401).json({ error: "Google token audience mismatch." });
+    }
+    if (!payload.email || payload.email_verified !== "true") {
+      return res.status(401).json({ error: "A verified Google email address is required." });
+    }
+    const email = String(payload.email).trim().toLowerCase();
+    let user = await db.getUserByEmail(email);
+    let isNewUser = false;
+    if (!user) {
+      isNewUser = true;
+      const cleanName = String(payload.name || email.split("@")[0] || "Member").trim();
+      const baseHandle = cleanName.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 18) || "member";
+      user = await db.createUser({
+        email,
+        name: cleanName,
+        handle: baseHandle,
+        avatar: payload.picture || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80",
+        password_hash: `google:${payload.sub || ""}`,
+        preferences: { theme: "dark", sound_enabled: true, proactive_enabled: true }
+      });
+    }
+    const token = signToken(user.id);
+    const { password_hash: _, ...safeUser } = user;
+    res.status(isNewUser ? 201 : 200).json({ user: safeUser, token, isNewUser });
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Google authentication failed." });
+  }
+});
 app.post("/api/auth/login", async (req, res) => {
   try {
     const { email, password } = req.body || {};

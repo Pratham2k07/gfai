@@ -35,7 +35,6 @@ export const App: React.FC = () => {
     realisticDelays: true
   });
   const [showSettings, setShowSettings] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(true);
   const [ageVerified, setAgeVerified] = useState<boolean>(() => {
     try {
       return localStorage.getItem('onlyher_age_verified') === 'true';
@@ -73,7 +72,6 @@ export const App: React.FC = () => {
         if (setts.theme) setTheme(setts.theme);
         soundFX.setEnabled(setts.soundEnabled ?? true);
       }
-      setLoading(false);
     });
   }, []);
 
@@ -158,21 +156,6 @@ export const App: React.FC = () => {
     // After creating a companion, direct straight to chat with her!
     setView('chat');
   };
-
-  if (loading) {
-    return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center bg-black text-white gap-4">
-        <div className="w-16 h-16 rounded-full p-[3px] ig-story-ring flex items-center justify-center shadow-lg shadow-pink-500/25 animate-pulse">
-          <div className="w-full h-full bg-black rounded-full flex items-center justify-center text-2xl">
-            💬
-          </div>
-        </div>
-        <div className="text-xs font-bold tracking-widest uppercase text-gray-400 animate-pulse">
-          Loading Direct Messages...
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className={`min-h-screen ${theme === 'dark' ? 'dark' : ''}`}>
